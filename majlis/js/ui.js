@@ -90,7 +90,7 @@
     endMatch(); A.music('title'); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
   }
   function openSelect(mode) {
-    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect(); A.music('title'); A.play('choose');
+    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect(); A.music('select'); A.play('choose');
     if (mode === 'vs2p' && isTouchDevice() && !I.connectedPads().length) toast('اللعب الثنائي يحتاج لوحة مفاتيح أو يدين تحكم');
   }
   $('#s-title').addEventListener('click', e => {
@@ -196,7 +196,12 @@
   }
 
   /* ---------- بدء المباراة ---------- */
+  // موسيقى الجولات: لكل جولة مجموعتها، وكل مباراة جديدة تاخذ المقطوعة اللي بعدها
+  const TRACKS = { 1: ['round1', 'round1b', 'round1c', 'round1d'], 2: ['round2', 'round2b', 'round2c', 'round2d'], 3: ['round3', 'round3b', 'round3c'] };
+  let matchNo = Number(localStorage.getItem('majlis.matchNo')) || 0;
+  const track = n => TRACKS[n][Math.max(0, matchNo - 1) % TRACKS[n].length];
   function startMatch() {
+    localStorage.setItem('majlis.matchNo', ++matchNo);
     const mode = S.mode; let p1 = IDS[S.sel.p1], p2 = IDS[S.sel.p2], stage = S.stage;
     if (mode === 'arcade') { p2 = S.arcade.opp[S.arcade.idx]; stage = S.arcade.stages[S.arcade.idx]; }
     I.setTwoPlayers(mode === 'vs2p'); I.clear();
@@ -257,7 +262,7 @@
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
       switch (e.type) {
-        case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; A.music('round' + (last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
+        case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; A.music(track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
         case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name !== 'combo') A.play('swing'); else if (!kit.fire) A.play('beam'); if (e.name !== 'combo' && e.name !== 'super') say(m, e.slot, 'atk'); break; }
@@ -318,7 +323,7 @@
 
   /* ---------- نهاية المباراة ---------- */
   function showResult() {
-    const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id; A.music('title');
+    const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id; A.music('result');
     const win = w === 0 || m.slots[1].human; const names = nm(id);
     A.play(S.mode === 'vs2p' ? 'winner' : w === 0 ? 'you_win' : 'you_lose');
     $('#resTag').textContent = S.mode === 'vs2p' ? (w === 0 ? 'اللاعب 1 يفوز' : 'اللاعب 2 يفوز') : (w === 0 ? 'فوز!' : 'خسرت هذي الجولة');

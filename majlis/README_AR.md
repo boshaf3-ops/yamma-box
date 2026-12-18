@@ -112,4 +112,6 @@ tests/            اختبار المحرك (deno run --allow-read tests/test_en
 صوت خالدن الغليظ: صرخات HaelDB منزّلة النبرة مع زئير من «80 CC0 RPG SFX» (rubberduck، CC0).
 
 ## الموسيقى (مجلد music)
-من OpenGameArt: «Oriental Music C64 Style» (skrjablin، CC0)، «Arabic / Eastern Electronic Synth» (agent178، CC0)، «The Quest for The Golden Cat Idol» (Spring Spring، CC-BY 4.0)، «Rabat Robot» (joeBaxterWebb، CC-BY 4.0). تغيّرت قوة الصوت وصيغة الملفات.
+كلها من OpenGameArt، وتغيّرت قوة الصوت وصيغة الملفات، والطويلة انقصت لدقيقتين.
+- CC0 (حرة): «Oriental Music C64 Style» و«Chilly Oriental» (skrjablin)، «Sandy Pit Holes» و«Arabian Style» (Tozan)، «Arabic / Eastern Electronic Synth» (agent178)، «Desert Loop» (iamoneabe)، «Egyptian Fortress Boss».
+- CC-BY (لازم ذكر الاسم): «Nomads» (elerya)، «Mirage» (syncopika)، «The Quest for The Golden Cat Idol» (Spring Spring)، «Rabat Robot» (joeBaxterWebb)، «Sand Scars» (Mid-Air Machine)، «Arabesque» (brainiac256)، «Epic Desert Boss Theme» (ProjectHelmet).
