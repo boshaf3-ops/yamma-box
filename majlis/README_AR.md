@@ -108,3 +108,5 @@ tests/            اختبار المحرك (deno run --allow-read tests/test_en
 صوت التكريعة بسوبر خالدن: «Burps» من Wandering Door Games (CC-BY-SA 4.0) و«Rülpser / belch» (CC0)، من OpenGameArt.
 
 أصوات اللاعبين (ضربة وتألّم) من OpenGameArt برخصة CC0: wolfwoot، HaelDB، cicifyre.
+
+صوت خالدن الغليظ: صرخات HaelDB منزّلة النبرة مع زئير من «80 CC0 RPG SFX» (rubberduck، CC0).

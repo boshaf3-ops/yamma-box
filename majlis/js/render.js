@@ -37,11 +37,14 @@
   const loop = (f, name, t) => at(f, name, t % total(D.chars[f.id].anims[name]));
   const hold = (f, name, t) => pose(f, name, Math.min(3, indexAt(D.chars[f.id].anims[name], t)));   // يدخل الوضعية ويثبت
   const H = k => ({ hurt: k, dx: 0, dy: 0, sq: 1 });   // 0=H1 1=H2 2=K1 3=K2 4=K3
+  // الوقفة: رسمة واحدة تتنفس بنعومة (التبديل بين رسمتين كان يبين اهتزاز)
+  const breath = t => 1 + 0.014 * Math.sin(t * 3.4);
+  const stand = (f, t) => ({ frame: D.chars[f.id].anims.idle.frames[0], dx: 0, dy: 0, sq: breath(t + f.slot * 0.9) });
   const guardPose = f => hold(f, f.low ? 'low_guard' : 'guard', f.guardT);
 
   function poseOf(f) {
     switch (f.state) {
-      case 'idle': return f.guard ? guardPose(f) : loop(f, 'idle', f.animT);
+      case 'idle': return f.guard ? guardPose(f) : stand(f, f.animT);
       case 'walk': return f.guard ? guardPose(f) : loop(f, f.walkDir >= 0 ? 'walk' : 'backwalk', f.animT);
       case 'run': return loop(f, 'run', f.animT);
       case 'backdash': return at(f, 'backdash', f.t);
@@ -58,9 +61,9 @@
       case 'fall': return H(f.t < 0.012 ? 0 : f.t < 0.055 ? 1 : 2);
       case 'down': case 'ko': return H(f.t < 0.135 ? 3 : 4);
       case 'getup': return f.t < 0.15 ? H(3) : pose(f, 'land', f.t < 0.30 ? 2 : 6);
-      case 'win': { const o = loop(f, 'idle', f.animT); o.dy -= Math.abs(Math.sin(f.animT * 6)) * 22; return o; }
+      case 'win': { const o = stand(f, f.animT); o.dy -= Math.abs(Math.sin(f.animT * 6)) * 22; return o; }
     }
-    return loop(f, 'idle', f.animT);
+    return stand(f, f.animT);
   }
   R.poseOf = poseOf;
 
@@ -294,7 +297,7 @@
     order.forEach(k => {
       const id = ids[k], A = D.chars[id].anims, face = k < 5 ? 1 : -1, x = xs[k], y = 640 + (k % 2) * 34, s = 0.82;
       ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, y + 4, 62 * s, 11 * s, 0, 0, 7); ctx.fill(); ctx.restore();
-      drawCell(ctx, id, loopAt(A.idle, t + k * 0.37), x, y, s, face, 0, 1);
+      drawCell(ctx, id, A.idle.frames[0], x, y, s, face, 0, breath(t + k * 0.37));
     });
   };
 
@@ -306,15 +309,16 @@
   R.tickPreviews = function (now) {
     previews.forEach(p => {
       if (!p.cv.isConnected || p.cv.offsetParent === null) return; const A = D.chars[p.id]; if (!A) return;
-      const c = p.cv.getContext('2d'); c.clearRect(0, 0, 320, 280); c.imageSmoothingEnabled = false;
+      const c = p.cv.getContext('2d'); c.clearRect(0, 0, 320, 280);
       let t = ((now - p.t0) / 1000) % 14, fr = 0;
-      if (t < 1.8) fr = loopAt(A.anims.idle, t);
+      const still = A.anims.idle.frames[0]; let sq = 1;
+      if (t < 1.8) { fr = still; sq = breath(t); }
       else {
         let k = 0, tt = t - 1.8, found = false;
-        for (let i = 1; i < SEQ.length; i++) { const nm = SEQ[i]; const len = nm === 'idle' ? 0.9 : A.anims[nm].ms.reduce((a, b) => a + b, 0) / 1000; if (tt < len) { fr = nm === 'idle' ? loopAt(A.anims.idle, tt) : frameAt(A.anims[nm], tt); found = true; break; } tt -= len; }
-        if (!found) fr = loopAt(A.anims.idle, t);
+        for (let i = 1; i < SEQ.length; i++) { const nm = SEQ[i]; const len = nm === 'idle' ? 0.9 : A.anims[nm].ms.reduce((a, b) => a + b, 0) / 1000; if (tt < len) { if (nm === 'idle') { fr = still; sq = breath(tt); } else fr = frameAt(A.anims[nm], tt); found = true; break; } tt -= len; }
+        if (!found) { fr = still; sq = breath(t); }
       }
-      const im = atlas[p.id]; if (im && im.naturalWidth) c.drawImage(im, (fr % 4) * (im.naturalWidth / 4) + 30, Math.floor(fr / 4) * FW + 60, 320, 280, 0, 0, 320, 280);
+      const im = atlas[p.id]; if (im && im.naturalWidth) { c.imageSmoothingEnabled = sq !== 1; c.drawImage(im, (fr % 4) * (im.naturalWidth / 4) + 30, Math.floor(fr / 4) * FW + 60, 320, 280, 0, 264 * (1 - sq), 320, 280 * sq); }
     });
   };
 })();
