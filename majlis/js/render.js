@@ -1,0 +1,307 @@
+/* الرسم: الساحة + المقاتلون (إطارات Pixel Art) + المؤثرات */
+(function () {
+  const D = window.MAJLIS_DATA, E = window.MajlisEngine, CFG = window.MAJLIS_CONFIG;
+  const FW = 384, OX = 170, OY = 326;
+  const atlas = {}, hurt = {}, portrait = {}, stageImg = {};
+  const HW = 512, HH = 384, HOX = 256, HOY = 350;
+  const R = window.MajlisRender = { atlas, hurt, portrait, stageImg, scale: CFG.spriteScale || 1.2 };
+  window.MAJLIS_SCALE = R.scale;
+  const COL = {}; Object.keys(D.chars).forEach(id => COL[id] = D.chars[id].accent); R.COL = COL;
+
+  const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = src; });
+  R.load = async function (cb) {
+    const jobs = []; const ids = Object.keys(D.chars);
+    ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
+    D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
+    let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
+    await Promise.all(jobs);
+  };
+
+  /* ---------- اختيار الإطار ---------- */
+  const total = anim => anim.ms.reduce((a, b) => a + b, 0) / 1000;
+  function indexAt(anim, t) { let ms = t * 1000; for (let i = 0; i < anim.frames.length; i++) { if (ms < anim.ms[i]) return i; ms -= anim.ms[i]; } return anim.frames.length - 1; }
+  function frameAt(anim, t) { return anim.frames[indexAt(anim, t)]; }
+  function loopAt(anim, t) { return frameAt(anim, t % total(anim)); }
+  R.frameAt = frameAt; R.loopAt = loopAt; R.total = total;
+
+  // إزاحة الجذر: أفقياً حيث لا تحرّك الفيزياء الجسم، وعمودياً لغير القفز (القفز من الفيزياء)
+  const NO_X = { walk: 1, backwalk: 1, run: 1, backdash: 1, jump_start: 1, jump_air: 1, land: 1, air_punch: 1, air_kick: 1 };
+  const NO_Y = { jump_start: 1, jump_air: 1, land: 1, air_punch: 1, air_kick: 1 };
+  function pose(f, name, i) {
+    const A = D.chars[f.id].anims[name], r = A.root[i] || [0, 0], o = { frame: A.frames[i], dx: 0, dy: 0, sq: 1 };
+    if (!NO_X[name]) o.dx = r[0];
+    if (!NO_Y[name]) { if (r[1] > 6) o.sq = 1 - r[1] / 260; else o.dy = r[1]; }
+    return o;
+  }
+  const at = (f, name, t) => pose(f, name, indexAt(D.chars[f.id].anims[name], t));
+  const loop = (f, name, t) => at(f, name, t % total(D.chars[f.id].anims[name]));
+  const hold = (f, name, t) => pose(f, name, Math.min(3, indexAt(D.chars[f.id].anims[name], t)));   // يدخل الوضعية ويثبت
+  const H = k => ({ hurt: k, dx: 0, dy: 0, sq: 1 });   // 0=H1 1=H2 2=K1 3=K2 4=K3
+  const guardPose = f => hold(f, f.low ? 'low_guard' : 'guard', f.guardT);
+
+  function poseOf(f) {
+    switch (f.state) {
+      case 'idle': return f.guard ? guardPose(f) : loop(f, 'idle', f.animT);
+      case 'walk': return f.guard ? guardPose(f) : loop(f, f.walkDir >= 0 ? 'walk' : 'backwalk', f.animT);
+      case 'run': return loop(f, 'run', f.animT);
+      case 'backdash': return at(f, 'backdash', f.t);
+      case 'crouch': return f.low ? guardPose(f) : hold(f, 'crouch', f.animT);
+      case 'attack': { const a = f.action; return at(f, a.r.anim, a.t * (a.r.speed || 1)); }
+      case 'jump': {
+        if (f.airAtk) return at(f, f.airAtk.r.anim, f.airAtk.t * f.airAtk.r.speed);
+        if (f.t < 0.12) return pose(f, 'jump_start', Math.min(7, 2 + Math.floor(f.t / 0.03)));
+        return pose(f, 'jump_air', Math.max(0, Math.min(7, Math.floor((f.vy + 1040) / 260))));
+      }
+      case 'land': return pose(f, 'land', Math.min(6, 2 + Math.floor(f.t / 0.026)));
+      case 'blockstun': return at(f, 'guard_impact', f.guardT > 0.4 ? f.t * 2 : f.t);
+      case 'hit': return H(f.t >= 0.155 && f.hard && f.t < 0.262 ? 1 : 0);
+      case 'fall': return H(f.t < 0.012 ? 0 : f.t < 0.055 ? 1 : 2);
+      case 'down': case 'ko': return H(f.t < 0.135 ? 3 : 4);
+      case 'getup': return f.t < 0.15 ? H(3) : pose(f, 'land', f.t < 0.30 ? 2 : 6);
+      case 'win': { const o = loop(f, 'idle', f.animT); o.dy -= Math.abs(Math.sin(f.animT * 6)) * 22; return o; }
+    }
+    return loop(f, 'idle', f.animT);
+  }
+  R.poseOf = poseOf;
+
+  function drawCell(ctx, id, frame, x, y, s, face, glow, sq) {
+    const im = atlas[id]; if (!im || !im.naturalWidth) return;
+    const cw = im.naturalWidth / 4, ox = cw === FW ? OX : 168;   // المقاتلون الجدد خاناتهم 512 عرض
+    const sx = (frame % 4) * cw, sy = Math.floor(frame / 4) * FW;
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, sq || 1);
+    ctx.drawImage(im, sx, sy, cw, FW, -ox * s, -OY * s, cw * s, FW * s);
+    if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.8, glow * 5); ctx.drawImage(im, sx, sy, cw, FW, -ox * s, -OY * s, cw * s, FW * s); }
+    ctx.restore();
+  }
+  R.drawCell = drawCell;
+  function drawHurt(ctx, id, k, x, y, s, face, glow) {
+    const im = hurt[id]; if (!im || !im.naturalWidth) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    ctx.drawImage(im, k * HW, 0, HW, HH, -HOX * s, -HOY * s, HW * s, HH * s);
+    if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.8, glow * 5); ctx.drawImage(im, k * HW, 0, HW, HH, -HOX * s, -HOY * s, HW * s, HH * s); }
+    ctx.restore();
+  }
+
+  function drawFighter(ctx, f, cam, floorY) {
+    const s = R.scale, p = poseOf(f);
+    const x = f.x - cam, gy = floorY;
+    const lying = p.hurt >= 2;
+    // ظل
+    const h = Math.min(f.y, 320), sw = (lying ? 110 : 70) * s * (1 - h / 700);
+    ctx.save(); ctx.globalAlpha = 0.34 * (1 - h / 500); ctx.fillStyle = '#05070f'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw, 12 * s * (1 - h / 900), 0, 0, 7); ctx.fill(); ctx.restore();
+    const jx = (f.state === 'hit' || f.state === 'blockstun') && f.t < 0.12 ? (Math.random() - 0.5) * 5 : 0;
+    if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
+    else drawCell(ctx, f.id, p.frame, x + p.dx * s * f.face + jx, gy - f.y + p.dy * s, s, f.face, f.flash, f.ducking && f.state === 'crouch' ? 0.6 : p.sq);   // ينزل راسه عن اللهيب
+  }
+
+  /* ---------- الساحة ---------- */
+  function drawStage(ctx, stage, cam) {
+    const im = stageImg[stage.id]; ctx.fillStyle = '#10182c'; ctx.fillRect(0, 0, 1280, 720);
+    if (im && im.naturalWidth) ctx.drawImage(im, Math.round(E.clamp(cam, 0, 384)), 0, 1280, 720, 0, 0, 1280, 720);
+  }
+  R.drawStage = drawStage;
+
+  /* ---------- المؤثرات ---------- */
+  function zig(ctx, x0, y0, x1, y1, n, amp, seed) {
+    ctx.beginPath(); ctx.moveTo(x0, y0);
+    for (let i = 1; i < n; i++) { const t = i / n; ctx.lineTo(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + Math.sin(seed * 31 + i * 12.9898) * amp * (i % 2 ? 1 : -1)); }
+    ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  function glowLine(ctx, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.shadowColor = col; ctx.shadowBlur = w * 2; }
+  function drawFx(ctx, f, cam, floorY) {
+    const p = f.t / f.life, a = 1 - p, x = f.x - cam, tx = f.tx - cam;
+    const cy = floorY - f.y; // f.y = ارتفاع اليد فوق الأرض
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const k = f.kind;
+    if (k === 'beam' || k === 'bigbeam' || k === 'pinkbeam') {
+      const big = k !== 'beam', hgt = (big ? 78 : 40) * (0.6 + 0.4 * a), x0 = Math.min(x, tx), len = Math.abs(tx - x);
+      const c1 = k === 'pinkbeam' ? '#ff4fae' : big ? '#2aa8ff' : '#58d8ff', c2 = k === 'pinkbeam' ? '#ffd3ec' : '#c8f6ff';
+      const g = ctx.createLinearGradient(0, cy - hgt, 0, cy + hgt); g.addColorStop(0, '#0000'); g.addColorStop(0.3, c1); g.addColorStop(0.5, '#fff'); g.addColorStop(0.7, c1); g.addColorStop(1, '#0000');
+      ctx.globalAlpha = Math.min(1, a * 1.6); ctx.fillStyle = g; ctx.fillRect(x0, cy - hgt, len, hgt * 2);
+      ctx.beginPath(); ctx.arc(x, cy, hgt * 0.9, 0, 7); ctx.fillStyle = c2; ctx.fill();
+      if (f.hit) { ctx.beginPath(); ctx.arc(tx, cy, hgt * 1.1 * (1 + p), 0, 7); ctx.fillStyle = c2; ctx.globalAlpha = a * 0.7; ctx.fill(); }
+    } else if (k === 'dash') {
+      ctx.globalAlpha = a;
+      for (let i = 0; i < 5; i++) { glowLine(ctx, i % 2 ? '#ffd25a' : '#ff6a1f', 7 - i); const yy = cy - 60 + i * 30; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - f.face * (90 + i * 26), yy); ctx.stroke(); }
+      ctx.shadowBlur = 0;
+    } else if (k === 'aiburst') {
+      const lockT = 0.55, grow = Math.min(1, f.t / lockT), burst = Math.max(0, (f.t - lockT) / (f.life - lockT));
+      const px = tx + (f.t < lockT ? Math.sin(f.t * 90) * 7 : 0), py = floorY - 150 - (1 - grow) * 200;
+      ctx.globalAlpha = 1 - burst; const sz = 40 + grow * 70 + burst * 180;
+      const gr = ctx.createRadialGradient(px, py, 4, px, py, sz); gr.addColorStop(0, '#fff'); gr.addColorStop(0.35, '#b4ff39'); gr.addColorStop(0.7, '#9b3cffaa'); gr.addColorStop(1, '#9b3cff00');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, py, sz, 0, 7); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3b0a72'; ctx.lineWidth = 8; ctx.font = `900 ${Math.round(40 + grow * 50)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText('AI', px, py); ctx.fillText('AI', px, py);
+    } else if (k === 'flash' || k === 'storm') {
+      const big = k === 'storm', n = big ? 5 : 3; ctx.globalAlpha = Math.min(1, a * 1.8);
+      for (let i = 0; i < n; i++) { glowLine(ctx, i % 2 ? '#fff' : '#58e6ff', big ? 7 : 4); zig(ctx, x, cy + (i - n / 2) * 14, tx, cy + (i - n / 2) * 20, 9, big ? 34 : 20, f.t * 40 + i); }
+      ctx.shadowBlur = 0; const gr = ctx.createRadialGradient(x, cy, 4, x, cy, big ? 150 : 90); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#58e6ff00'); ctx.fillStyle = gr; ctx.globalAlpha = a; ctx.fillRect(x - 160, cy - 160, 320, 320);
+      if (big) { ctx.globalAlpha = a * 0.25; ctx.fillStyle = '#8ff'; ctx.fillRect(0, 0, 1280, 720); }
+    } else if (k === 'filament') {
+      // خيوط كاملة من اليد لآخر الساحة
+      const len = Math.abs(tx - x), dir = Math.sign(tx - x) || 1, reach = len * Math.min(1, f.t / 0.11);
+      ctx.globalAlpha = Math.min(1, a * 2.2);
+      for (let i = 0; i < 7; i++) {
+        glowLine(ctx, i % 2 ? '#fff4c8' : '#ffb35a', i === 3 ? 5 : 2.6); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, cy);
+        for (let d = 24; d <= reach; d += 24) ctx.lineTo(x + dir * d, cy + (i - 3) * 10 * Math.min(1, d / 190) + Math.sin(d * 0.022 - f.t * 34 + i * 1.9) * 9 * Math.min(1, d / 120));
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, cy, 16 + 8 * a, 0, 7); ctx.fill();
+    } else if (k === 'wind') {
+      ctx.globalAlpha = Math.min(1, a * 1.8); const dir = f.face;
+      for (let i = 0; i < 3; i++) { glowLine(ctx, i ? '#9fffd8' : '#4dff9a', 9 - i * 2); const px = x + (tx - x) * Math.min(1, p * 2 + 0.2) - dir * i * 30; ctx.beginPath(); ctx.arc(px - dir * 40, cy, 70 + i * 18 + p * 30, dir > 0 ? -1.1 : Math.PI - 1.1 + 2.2 - 2.2, dir > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke(); }
+      ctx.shadowBlur = 0;
+    } else if (k.startsWith('burst-')) {
+      const c = { orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 * a, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  /* لهيب خالد: خط مستقيم من الفم لآخر الساحة */
+  const FLAME_LINE = 205;
+  function drawStream(ctx, q, cam, floorY) {
+    const x0 = q.x - cam, dir = q.face, big = q.kind === 'feastfire', len = q.front;
+    if (len < 4) return;
+    const fade = Math.min(1, (q.life - q.t) / 0.14), y0 = floorY - q.y, y1 = floorY - FLAME_LINE;
+    const mid = d => y0 + (y1 - y0) * Math.min(1, d / 170), half = d => q.half * Math.min(1, 0.2 + d / 190) * (0.35 + 0.65 * fade);
+    const step = 30, pts = []; for (let d = 0; d < len; d += step) pts.push(d); pts.push(len);
+    ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * fade;
+    [['#d9320f', 1.22, 0.34], ['#ff6a14', 0.98, 0.28], ['#ffac22', 0.7, 0.22], ['#ffe04d', 0.44, 0.18], ['#fffbe0', 0.19, 0.12]].forEach(([col, w, wob], j) => {
+      const edge = (d, up) => mid(d) + up * half(d) * w * (1 + wob * Math.sin(d * 0.045 - q.t * 42 + j * 1.7 + up) + (((d / step) | 0) % 2 ? wob : -wob * 0.4));
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (const d of pts) ctx.lineTo(x0 + dir * d, edge(d, -1));
+      ctx.quadraticCurveTo(x0 + dir * (len + half(len) * w * 1.5), mid(len), x0 + dir * len, edge(len, 1));
+      for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(x0 + dir * pts[i], edge(pts[i], 1));
+      ctx.closePath(); ctx.fill();
+    });
+    // ألسنة تتطاير فوق وتحت
+    for (let i = 0; i < len / 70; i++) {
+      const d = ((i * 70 + q.t * 900) % Math.max(1, len)), up = i % 2 ? 1 : -1, h = half(d), bx = x0 + dir * d, by = mid(d) + up * h * 0.95;
+      ctx.fillStyle = i % 3 ? '#ff8a18' : '#e8401a'; ctx.beginPath(); ctx.moveTo(bx - dir * 20, by - up * 8); ctx.quadraticCurveTo(bx + dir * 6, by + up * h * 0.25, bx - dir * 40, by + up * h * 0.6); ctx.quadraticCurveTo(bx + dir * 14, by + up * h * 0.55, bx + dir * 24, by - up * 8); ctx.fill();
+    }
+    if (big) for (let i = 0; i < 9; i++) { const d = ((i * 150 + q.t * 1100) % 1350); if (d > len || d < 60) continue; food(ctx, i % 3, x0 + dir * d, mid(d) + Math.sin(i * 2.4 + q.t * 11) * half(d) * 0.7, q.t * 9 + i); }
+    ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x0, y0, 2, x0, y0, q.half); g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#ffc23a88'); g.addColorStop(1, '#ff6a1400'); ctx.fillStyle = g; ctx.fillRect(x0 - q.half, y0 - q.half, q.half * 2, q.half * 2);
+    ctx.restore();
+  }
+  function food(ctx, kind, x, y, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.lineWidth = 3; ctx.strokeStyle = '#4a2408';
+    if (kind === 0) { ctx.fillStyle = '#f0d9a0'; ctx.fillRect(-24, -11, 48, 22); ctx.strokeRect(-24, -11, 48, 22); ctx.fillStyle = '#3f9b3a'; ctx.fillRect(12, -9, 10, 8); ctx.fillStyle = '#c0392b'; ctx.fillRect(12, 1, 10, 8); }
+    else if (kind === 1) { ctx.fillStyle = '#c9702c'; ctx.beginPath(); ctx.ellipse(-4, 0, 17, 13, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff6e0'; ctx.fillRect(12, -4, 16, 8); ctx.beginPath(); ctx.arc(29, -5, 5, 0, 7); ctx.arc(29, 5, 5, 0, 7); ctx.fill(); }
+    else { ctx.fillStyle = '#8a3b22'; ctx.beginPath(); ctx.ellipse(0, 0, 21, 14, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#f3c9a8'; ctx.beginPath(); ctx.arc(-6, -2, 4, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+  function orb(ctx, x, y, face, c, rad) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const tr = ctx.createLinearGradient(x - face * 250, 0, x, 0); tr.addColorStop(0, '#0000'); tr.addColorStop(1, c[1] + 'cc'); ctx.fillStyle = tr; ctx.beginPath(); ctx.moveTo(x - face * 250, y); ctx.lineTo(x, y - rad * 0.55); ctx.lineTo(x, y + rad * 0.55); ctx.closePath(); ctx.fill();
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rad); g.addColorStop(0, c[0]); g.addColorStop(0.4, c[1]); g.addColorStop(1, c[2] + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function drawProj(ctx, q, cam, floorY) {
+    const x = q.x - cam, y = floorY - q.y;
+    if (q.kind === 'orange') orb(ctx, x, y, q.face, ['#fff3c8', '#ffa23a', '#e8501a'], 36);
+    else if (q.kind === 'green') orb(ctx, x, y, q.face, ['#f0ffd8', '#7dff4a', '#1ea84a'], 36);
+    else if (q.kind === 'glasses') {
+      orb(ctx, x, y, q.face, ['#fff3c8', '#ff9a1f', '#e8401a'], 34);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(q.t * 14 * q.face); ctx.strokeStyle = '#2a1204'; ctx.lineWidth = 6; ctx.fillStyle = '#bfefff';
+      for (const dx of [-15, 15]) { ctx.beginPath(); ctx.ellipse(dx, 0, 12, 9, 0, 0, 7); ctx.fill(); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(4, -2); ctx.stroke(); ctx.restore();
+    } else if (q.kind === 'ingot' || q.kind === 'slab') {
+      const big = q.kind === 'slab', w = big ? 190 : 84, h = big ? 56 : 28;
+      orb(ctx, x, y, q.face, ['#fff7d0', '#ffb02e', '#e8501a'], big ? 92 : 40);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(q.t * 18) * 0.12); ctx.lineWidth = 4; ctx.strokeStyle = '#3c4756';
+      const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, '#f4f8ff'); g.addColorStop(0.5, '#aab8c9'); g.addColorStop(1, '#6c7b90'); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 12, -h / 2); ctx.lineTo(w / 2 - 12, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    } else if (q.kind === 'bolt') {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { glowLine(ctx, i % 2 ? '#c36bff' : '#b4ff39', 5 - i); zig(ctx, x - q.face * 130, floorY - 8 - i * 6, x + q.face * 18, floorY - 14 - i * 22, 8, 17, q.t * 60 + i); }
+      ctx.restore(); orb(ctx, x, floorY - 26, q.face, ['#ffffff', '#b4ff39', '#9b3cff'], 30);
+    } else if (q.kind === 'petals') {
+      orb(ctx, x, y, q.face, ['#ffffff', '#ff7ec3', '#e8318a'], 34);
+      ctx.save(); for (let i = 0; i < 9; i++) { const an = q.t * 11 + i * 0.7, rr = i < 4 ? 13 : 30 + (i % 3) * 9; ctx.fillStyle = i % 2 ? '#ff4fae' : '#ffc4e2'; ctx.beginPath(); ctx.ellipse(x + Math.cos(an) * rr - (i > 3 ? q.face * i * 8 : 0), y + Math.sin(an) * rr * 0.7, 9, 6, an, 0, 7); ctx.fill(); } ctx.restore();
+    }
+  }
+  function drawMeteor(ctx, q, cam, floorY) {
+    const x = q.x - cam, rad = q.big ? 52 : 38; ctx.save();
+    if (q.t < q.warn) {
+      const k = q.t / q.warn;
+      ctx.strokeStyle = '#d6a8ff'; ctx.lineWidth = 4; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(q.t * 45); ctx.beginPath(); ctx.ellipse(x, floorY + 4, 88 - 14 * k, 17, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+      const sx = x - q.face * 190 * (1 - k), sy = -90 + (floorY - 30 + 90) * k * k;
+      ctx.globalCompositeOperation = 'lighter'; const tr = ctx.createLinearGradient(sx - q.face * 110, sy - 260, sx, sy); tr.addColorStop(0, '#7b3cff00'); tr.addColorStop(1, '#c07cffcc'); ctx.strokeStyle = tr; ctx.lineWidth = rad * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx - q.face * 110, sy - 260); ctx.lineTo(sx, sy); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over'; const g = ctx.createRadialGradient(sx + 10, sy + 10, 3, sx, sy, rad); g.addColorStop(0, '#ffe9ff'); g.addColorStop(0.3, '#b45cff'); g.addColorStop(1, '#3a1466'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2a0b50'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(sx + Math.cos(i * 1.9 + q.t * 9) * rad * 0.5, sy + Math.sin(i * 1.9 + q.t * 9) * rad * 0.5, rad * 0.14, 0, 7); ctx.fill(); }
+    } else {
+      const k = (q.t - q.warn) / (q.life - q.warn); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k;
+      const g = ctx.createRadialGradient(x, floorY - 30, 4, x, floorY - 30, rad * 2.4 + k * 90); g.addColorStop(0, '#fff'); g.addColorStop(0.3, '#c07cff'); g.addColorStop(1, '#7b3cff00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, floorY - 30, rad * 2.4 + k * 90, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#e1c4ff'; ctx.lineWidth = 10 * (1 - k) + 2; ctx.beginPath(); ctx.ellipse(x, floorY + 4, 60 + k * 130, 14 + k * 20, 0, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#5a24a0'; for (let i = 0; i < 8; i++) { const an = Math.PI + i * Math.PI / 7; ctx.fillRect(x + Math.cos(an) * k * 150 - 5, floorY + Math.sin(an) * k * 130 + k * k * 120 - 5, 11, 11); }
+    }
+    ctx.restore();
+  }
+  /* شرارة الإصابة (محلية في الواجهة) */
+  R.spark = function (vfx, x, y, kind) { vfx.push({ kind, x, y, t: 0, life: kind === 'blockspark' ? 0.22 : kind === 'bigspark' ? 0.38 : 0.26, seed: Math.random() * 9 }); };
+  function drawSpark(ctx, v, cam) {
+    const p = v.t / v.life, a = 1 - p, x = v.x - cam, y = v.y;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+    const col = v.kind === 'blockspark' ? '#8fd8ff' : v.kind === 'bigspark' ? '#ffb347' : '#fff3b0';
+    const n = v.kind === 'bigspark' ? 12 : 8, len = (v.kind === 'bigspark' ? 90 : 55) * (0.4 + p), w = (v.kind === 'bigspark' ? 7 : 4) * a + 1;
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.shadowColor = col; ctx.shadowBlur = 14;
+    for (let i = 0; i < n; i++) { const an = i * Math.PI * 2 / n + v.seed, in0 = len * 0.3; ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * in0, y + Math.sin(an) * in0); ctx.lineTo(x + Math.cos(an) * len, y + Math.sin(an) * len); ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 16 * a + 4, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- مشهد القتال كامل ---------- */
+  R.drawMatch = function (ctx, m, vfx) {
+    const floorY = m.stage.floorY, sh = m.shake > 0 ? (Math.random() - 0.5) * m.shake * 2 : 0;
+    const cam = m.camera + sh;
+    drawStage(ctx, m.stage, cam);
+    // تعتيم السوبر
+    if (m.freeze > 0 && m.superBy != null) {
+      const o = m.f[m.superBy], col = COL[o.id] || '#fff';
+      ctx.save(); ctx.fillStyle = '#02030acc'; ctx.fillRect(0, 0, 1280, 720);
+      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.globalAlpha = 0.5; ctx.lineWidth = 3;
+      const cx = o.x - cam, cy = floorY - 130; for (let i = 0; i < 28; i++) { const an = i * Math.PI * 2 / 28 + m.now * 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * 130, cy + Math.sin(an) * 130); ctx.lineTo(cx + Math.cos(an) * 900, cy + Math.sin(an) * 900); ctx.stroke(); }
+      ctx.restore();
+    }
+    // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
+    const order = m.f.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
+    for (const f of order) drawFighter(ctx, f, cam, floorY);
+    for (const q of m.meteors) drawMeteor(ctx, q, cam, floorY);
+    for (const f of m.fx) drawFx(ctx, f, cam, floorY);
+    for (const q of m.proj) drawProj(ctx, q, cam, floorY);
+    for (const q of m.streams) drawStream(ctx, q, cam, floorY);
+    for (const v of vfx) drawSpark(ctx, v, cam);
+  };
+
+  /* ---------- خلفية القائمة (عرض الشخصيات على الجانبين) ---------- */
+  R.drawBackdrop = function (ctx, t, stageId) {
+    const st = D.stages.find(s => s.id === stageId) || D.stages[1];
+    drawStage(ctx, st, 192 + Math.sin(t * 0.25) * 192);
+    const ids = Object.keys(D.chars), xs = [70, 150, 230, 310, 390, 890, 970, 1050, 1130, 1210];
+    const order = [0, 9, 1, 8, 2, 7, 3, 6, 4, 5];
+    order.forEach(k => {
+      const id = ids[k], A = D.chars[id].anims, face = k < 5 ? 1 : -1, x = xs[k], y = 640 + (k % 2) * 34, s = 0.82;
+      ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, y + 4, 62 * s, 11 * s, 0, 0, 7); ctx.fill(); ctx.restore();
+      drawCell(ctx, id, loopAt(A.idle, t + k * 0.37), x, y, s, face, 0, 1);
+    });
+  };
+
+  /* ---------- معاينة متحركة داخل عنصر canvas ---------- */
+  const previews = new Set();
+  const SEQ = ['idle', 'jab', 'idle', 'kick', 'idle', 'combo', 'idle', 'super'];
+  R.addPreview = function (cv, id) { const o = { cv, id, t0: performance.now() }; previews.add(o); return o; };
+  R.clearPreviews = function () { previews.clear(); };
+  R.tickPreviews = function (now) {
+    previews.forEach(p => {
+      if (!p.cv.isConnected || p.cv.offsetParent === null) return; const A = D.chars[p.id]; if (!A) return;
+      const c = p.cv.getContext('2d'); c.clearRect(0, 0, 320, 280); c.imageSmoothingEnabled = false;
+      let t = ((now - p.t0) / 1000) % 14, fr = 0;
+      if (t < 1.8) fr = loopAt(A.anims.idle, t);
+      else {
+        let k = 0, tt = t - 1.8, found = false;
+        for (let i = 1; i < SEQ.length; i++) { const nm = SEQ[i]; const len = nm === 'idle' ? 0.9 : A.anims[nm].ms.reduce((a, b) => a + b, 0) / 1000; if (tt < len) { fr = nm === 'idle' ? loopAt(A.anims.idle, tt) : frameAt(A.anims[nm], tt); found = true; break; } tt -= len; }
+        if (!found) fr = loopAt(A.anims.idle, t);
+      }
+      const im = atlas[p.id]; if (im && im.naturalWidth) c.drawImage(im, (fr % 4) * (im.naturalWidth / 4) + 30, Math.floor(fr / 4) * FW + 60, 320, 280, 0, 0, 320, 280);
+    });
+  };
+})();

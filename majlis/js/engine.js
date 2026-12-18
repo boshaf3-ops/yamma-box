@@ -1,0 +1,552 @@
+/* المجلس فايتر — محرك القتال (بدون أي اعتماد خارجي، يعمل في المتصفح وفي Node للاختبار)
+   خطوة ثابتة 1/60 ثانية. كل مقاتل يستقبل «إدخال» بنفس الشكل سواء كان لاعباً أو كمبيوتر. */
+(function (root) {
+'use strict';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const WORLD = 1664, VIEW = 1280, STEP = 1 / 60;
+
+/* ---------- الضربات العادية (الأزمنة من ملف Animation Bible) ---------- */
+const BASIC = {
+  light: { anim: 'jab',         speed: 1, hit: [0.19], dmg: [6],  reach: 150, stun: 0.30, push: 24, hs: 0.06, gain: 8 },
+  heavy: { anim: 'heavy_punch', speed: 1, hit: [0.36], dmg: [11], reach: 180, stun: 0.42, push: 52, hs: 0.10, gain: 10 },
+  kick:  { anim: 'kick',        speed: 1, hit: [0.23], dmg: [9],  reach: 190, stun: 0.36, push: 40, hs: 0.08, gain: 9 },
+  low:   { anim: 'low_kick',    speed: 1, hit: [0.23], dmg: [8],  reach: 195, stun: 0.36, push: 34, hs: 0.07, gain: 9 }
+};
+const AIR = {
+  punch: { anim: 'air_punch', speed: 1.4, dmg: [8], reach: 140, from: 0.12, to: 0.36, stun: 0.34, push: 36, hs: 0.07, gain: 8 },
+  kick:  { anim: 'air_kick',  speed: 1.4, dmg: [9], reach: 160, from: 0.12, to: 0.36, stun: 0.36, push: 40, hs: 0.08, gain: 8 }
+};
+/* ---------- الكومبو والسوبر لكل مقاتل (آخر إصابة فيها تطيّح الخصم) ---------- */
+const FLAME_SPEED = 3200, FLAME_HOLD = 0.2, FLAME_JUMP = 110;
+const stream = (fx, dmg, t, push, half, life) => ({ fx, reach: 1800, hit: [t], dmg: [dmg], stun: 0.45, push, stream: { half, life } });
+const beam = (fx, reach, dmg, t, push) => ({ fx, reach, hit: [t], dmg: [dmg], stun: 0.45, push });
+const shot = (kind, reach, dmg, speed, extra) => ({ fx: kind, reach, hit: [0.41], dmg: [dmg], stun: 0.42, push: 55, proj: Object.assign({ speed, kind }, extra || {}) });
+const SPECIAL = {
+  solar: { combo: beam('beam', 460, 21, 0.41, 60), super: beam('bigbeam', 770, 37, 0.60, 90) },
+  flash: { combo: beam('flash', 420, 19, 0.41, 50), super: beam('storm', 850, 38, 0.60, 80) },
+  gamer: {
+    combo: { fx: 'meteor', reach: 1000, hit: [0.32], dmg: [21], stun: 0.45, push: 40, meteor: true },
+    super: { fx: 'meteor', reach: 1100, hit: [0.43, 0.70, 0.97], dmg: [12, 12, 12], stun: 0.42, push: 6, meteor: true }
+  },
+  ember: {
+    combo: shot('orange', 1800, 20, 1600),           // سريعة وتوصل لآخر الساحة
+    super: { fx: 'filament', reach: 1800, full: true, hit: [0.56, 0.66, 0.76, 0.86, 0.96], dmg: [7, 7, 7, 7, 7], stun: 0.3, push: 14 }
+  },
+  gale: {
+    combo: shot('green', 580, 20, 980),
+    super: { fx: 'wind', reach: 630, hit: [0.56, 0.72, 0.87], dmg: [12, 12, 13], stun: 0.34, push: 30, rush: [0.42, 0.80, 760] }
+  },
+  pixl: {
+    combo: shot('glasses', 640, 20, 940),
+    super: { fx: 'dash', reach: 720, hit: [], dmg: [30], stun: 0.5, push: 120, launch: 1.45, dash: { from: 0.43, to: 0.98, speed: 1200, range: 150 } }
+  },
+  alba: {
+    combo: shot('ingot', 660, 22, 900),
+    super: { fx: 'slab', reach: 900, hit: [0.72], dmg: [36], stun: 0.5, push: 100, proj: { speed: 1050, kind: 'slab', w: 95, top: 210 } }
+  },
+  ai: {
+    combo: shot('bolt', 780, 20, 860, { ground: true }),
+    super: { fx: 'aiburst', reach: 950, hit: [0.60], dmg: [36], stun: 0.5, push: 60, lock: 0.55 }
+  },
+  rose: { combo: shot('petals', 600, 20, 860), super: beam('pinkbeam', 770, 35, 0.60, 90) },
+  // لهيب يمشي خط مستقيم لآخر الساحة: لازم تقفز أو تنزل راسك (الدفاع الواقف ما ينفع)
+  feast: { combo: stream('fire', 21, 0.41, 60, 32, 0.46), super: stream('feastfire', 36, 0.60, 100, 46, 0.66) }
+};
+/* نقطة خروج الطاقة من اليد/الفم (بيكسل داخل الإطار 384×384 نسبةً لمرجع القدمين) */
+const MUZZLE = { solar: [60, -118], flash: [55, -150], gamer: [55, -110], ember: [70, -118], gale: [70, -118],
+  pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [45, -168] };
+
+const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0 };
+
+class Fighter {
+  constructor(slot, charId, x, face, human) {
+    this.slot = slot; this.id = charId; this.human = human;
+    this.x = x; this.y = 0; this.vy = 0; this.vx = 0; this.face = face;
+    this.hp = 100; this.energy = 0;
+    this.state = 'idle'; this.t = 0;           // t = زمن داخل الحالة
+    this.action = null; this.stun = 0; this.guard = false; this.invuln = 0;
+    this.flash = 0; this.rot = 0; this.buffer = null; this.hits = 0; this.hitTimer = 0;
+    this.pairs = 0; this.lastPair = -9; this.pending = null; this.walkDir = 0;
+    this.airAtk = null; this.jumpVx = 0; this.comboShown = 0;
+    this.animT = 0; this.chain = 0; this.hard = false; this.guardT = 0; this.tapDir = 0; this.tapT = -9;
+  }
+  get air() { return this.y > 2; }
+}
+
+class Match {
+  /* opts: {data, p1:{id,human}, p2:{id,human}, stage:idx, training, difficulty, roundsToWin, roundTime, superCost, rand} */
+  constructor(opts) {
+    this.data = opts.data; this.rand = opts.rand || Math.random;
+    this.training = !!opts.training; this.difficulty = opts.difficulty || 'normal';
+    this.winsNeeded = opts.roundsToWin || 2; this.roundTime = opts.roundTime || 99; this.superCost = opts.superCost || 75;
+    this.kdHits = opts.knockdownHits || 5;
+    this.stage = this.data.stages[opts.stage || 0];
+    this.slots = [opts.p1, opts.p2];
+    this.score = [0, 0]; this.round = 0; this.draws = 0; this.matchWinner = -1;
+    this.events = []; this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = [];
+    this.now = 0; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.camera = (WORLD - VIEW) / 2;
+    this.ai = [{ t: 0, hold: 0, guard: 0, plan: null }, { t: 0, hold: 0, guard: 0, plan: null }];
+    this.startRound();
+  }
+  emit(type, o) { this.events.push(Object.assign({ type }, o || {})); }
+  get left() { return this.stage.left; } get right() { return this.stage.right; }
+
+  startRound() {
+    this.round++; const sp = this.stage.spawn;
+    const keepE = this.f ? [this.f[0].energy, this.f[1].energy] : [0, 0];
+    this.f = [new Fighter(0, this.slots[0].id, sp[0], 1, this.slots[0].human), new Fighter(1, this.slots[1].id, sp[1], -1, this.slots[1].human)];
+    this.f[0].energy = keepE[0]; this.f[1].energy = keepE[1];
+    if (this.training) { this.f[0].energy = 100; }
+    this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.koStage = null;
+    this.time = this.roundTime; this.phase = 'intro'; this.phaseT = 0; this.announced = 0;
+    this.camera = clamp((sp[0] + sp[1]) / 2 - VIEW / 2, 0, WORLD - VIEW);
+    this.emit('round', { n: this.round });
+  }
+
+  /* ---------- مدخلات الأزرار → حركة ---------- */
+  anim(f, name) { return this.data.chars[f.id].anims[name]; }
+  animLen(f, name) { return this.anim(f, name).ms.reduce((s, n) => s + n, 0) / 1000; }
+  rule(f, name) {
+    if (name === 'combo' || name === 'super') return Object.assign({ anim: name, speed: 1, gain: 7 }, SPECIAL[f.id][name]);
+    return BASIC[name];
+  }
+  busy(f) { return f.state === 'attack' || f.state === 'hit' || f.state === 'blockstun' || f.state === 'fall' || f.state === 'down' || f.state === 'getup' || f.state === 'ko' || f.state === 'land' || f.state === 'win' || f.state === 'backdash'; }
+
+  begin(f, name, force) {
+    if (this.phase !== 'fight' && !this.training) return false;
+    if (f.hp <= 0) return false;
+    if (f.air) return this.airAttack(f, name);
+    if (!force && this.busy(f)) return false;
+    if (name === 'super' && f.energy < this.superCost) { if (f.slot === 0 && f.human) this.emit('noenergy'); return false; }
+    const r = this.rule(f, name); if (!r) return false;
+    if (name === 'super') { f.energy -= this.superCost; this.freeze = 0.55; this.superBy = f.slot; this.emit('super', { slot: f.slot }); }
+    else if (name === 'combo') { f.energy = clamp(f.energy + 10, 0, 100); this.emit('combo', { slot: f.slot }); }
+    else f.energy = clamp(f.energy + 3, 0, 100);
+    const dur = this.animLen(f, r.anim) / r.speed;
+    f.state = 'attack'; f.t = 0; f.vx = 0; f.guard = false; f.buffer = null;
+    f.action = { name, r, t: 0, dur, hi: 0, face: f.face, rushed: 0 };
+    this.emit('swing', { slot: f.slot, name });
+    return true;
+  }
+  airAttack(f, name) {
+    if (f.airAtk || f.state !== 'jump') return false;
+    if (name === 'super' || name === 'combo') return false;
+    const r = name === 'kick' || name === 'low' ? AIR.kick : AIR.punch;
+    f.airAtk = { t: 0, r, dur: this.animLen(f, r.anim) / r.speed, kick: r === AIR.kick, done: false, face: f.face };
+    this.emit('swing', { slot: f.slot, name: 'air' });
+    return true;
+  }
+  jump(f, dir) {
+    if (this.busy(f) || f.air) return false;
+    const sp = f.state === 'run' ? 450 : 330;
+    f.state = 'jump'; f.t = 0; f.vy = -1040; f.jumpVx = dir * sp; f.airAtk = null; f.guard = false; f.buffer = null;
+    this.emit('jump', { slot: f.slot });
+    return true;
+  }
+
+  /* منطق الأزرار ✕ ○ (كومبو 3 أزواج) + □ + △ */
+  handlePress(f, inp) {
+    if (this.freeze > 0) return;
+    if (inp.pcombo) { this.begin(f, 'combo', true); return; }
+    if (inp.ptriangle) { this.begin(f, 'super', true); return; }
+    if (inp.pup) { const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: 0.18, dir }; }
+    const press = (b, move) => {
+      if (f.pairs && this.now - f.lastPair > 1.65) { f.pairs = 0; f.pending = null; }
+      if (b === 'x' || b === 'o') {
+        let done = false;
+        if (f.pending && f.pending.b !== b && this.now - f.pending.t <= 0.8) { f.pairs++; f.lastPair = this.now; f.pending = null; done = true; }
+        else f.pending = { b, t: this.now };
+        if (done && f.pairs >= 3) { f.pairs = 0; f.pending = null; this.begin(f, 'combo', true); return; }
+        if (done) this.emit('pair', { slot: f.slot, n: f.pairs });
+      }
+      if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: 0.18 }; }
+    };
+    if (inp.pcross) press('x', 'light');
+    if (inp.pcircle) press('o', inp.down ? 'low' : 'kick');
+    if (inp.psquare) press('s', 'heavy');
+  }
+
+  /* ---------- الإصابات ---------- */
+  inFront(a, b, face) { const d = b.x - a.x; return (d === 0 ? 1 : Math.sign(d)) === face; }
+  isBlocking(t) {
+    if (!t.guard || t.air || t.state === 'attack' || t.state === 'hit' || t.state === 'fall') return false;
+    return true;
+  }
+  strike(att, tgt, r, k, meta) {
+    meta = meta || {};
+    if (tgt.hp <= 0 || tgt.invuln > 0 || tgt.state === 'fall') return false;
+    if (tgt.state === 'down' || tgt.state === 'getup' || tgt.state === 'ko') return false;
+    const dir = Math.sign(tgt.x - att.x) || att.face;
+    const blocked = this.isBlocking(tgt) && !meta.unblockable;
+    let dmg = r.dmg[k % r.dmg.length]; if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
+    const special = !!meta.special;
+    tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10; tgt.lastHit = this.now;
+    if (!(att.action && att.action.name === 'super')) att.energy = clamp(att.energy + (special ? 6 : r.gain || 8), 0, 100);
+    tgt.energy = clamp(tgt.energy + (blocked ? 8 : 5), 0, 100);
+    const pushAmt = r.push || 24;
+    let kd = false;
+    if (blocked) {
+      tgt.chain = 0; tgt.state = 'blockstun'; tgt.t = 0; tgt.stun = special ? 0.3 : 0.18; tgt.vx = dir * pushAmt * 5; tgt.action = null;
+      this.emit('block', { slot: tgt.slot, x: tgt.x, dmg });
+    } else {
+      tgt.hits++; tgt.hitTimer = 1.2; if (tgt.hits >= 2) this.emit('hits', { slot: att.slot, n: tgt.hits });
+      tgt.action = null; tgt.airAtk = null; tgt.buffer = null;
+      // الضربة العادية: لا تطيّح إلا الخامسة المتتالية. الكومبو والسوبر: آخر إصابة فقط.
+      if (!special) { tgt.chain++; kd = tgt.chain >= this.kdHits || tgt.air; } else kd = k >= r.dmg.length - 1;
+      tgt.hard = dmg >= 9 || tgt.chain >= 3;
+      if (tgt.hp <= 0) kd = true;
+      if (kd) this.knockdown(tgt, dir, r.launch || (tgt.hp <= 0 ? 1.2 : 1));
+      else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.y = 0; tgt.face = -dir; tgt.vx = dir * pushAmt * 6; }
+      this.emit('hit', { slot: tgt.slot, x: tgt.x, dmg, kd, heavy: dmg >= 11, special });
+    }
+    // دفع المهاجم إذا كان الخصم بالزاوية
+    const lim = (tgt.x <= this.left + 2 && dir < 0) || (tgt.x >= this.right - 2 && dir > 0);
+    if (lim && att.state !== 'jump') att.vx = -dir * pushAmt * 4;
+    this.hitstop = Math.max(this.hitstop, blocked ? 0.04 : (r.hs || 0.08) + (special ? 0.04 : 0));
+    this.shake = Math.max(this.shake, blocked ? 2 : special ? 9 : 4);
+    if (tgt.hp <= 0) this.koStart(tgt, att);
+    return true;
+  }
+  knockdown(t, dir, power) {
+    t.state = 'fall'; t.t = 0; t.vy = -430 * power; t.vx = dir * 270 * power; t.y = Math.max(t.y, 1); t.fallDir = dir; t.face = -dir; t.stun = 0; t.guard = false; t.chain = 0;
+    t.airAtk = null; t.action = null; t.buffer = null;
+  }
+  /* الضربة القاضية: تجميد قصير ← سقوط بطيء ← البقاء على الأرض ← إعلان الفائز */
+  koStart(t, att) {
+    if (this.training) { t.hp = 0; t.refill = 1.6; return; }
+    if (this.phase === 'ko' || this.phase === 'roundend') return;
+    this.phase = 'ko'; this.koStage = 'freeze'; this.phaseT = 0; this.koSlot = t.slot; this.hitstop = 0; this.freeze = 0;
+    this.proj = []; this.meteors = []; this.locks = []; this.streams = [];
+    this.emit('ko', { slot: t.slot });
+  }
+  koStep(dt) {
+    const l = this.f[this.koSlot], w = this.f[1 - this.koSlot];
+    if (this.koStage === 'freeze') { if (this.phaseT >= 0.12) { this.koStage = 'fall'; this.phaseT = 0; } return; }
+    const d = this.koStage === 'fall' ? dt * 0.25 : dt;
+    this.updateFighter(l, w, IN0, d);
+    if (w.y > 0 || w.state === 'jump') { w.vy += 2700 * d; w.y = Math.max(0, w.y - w.vy * d); if (w.y === 0) { w.state = 'idle'; w.airAtk = null; w.animT = 0; } }
+    if (this.koStage === 'fall') { if (l.state !== 'fall') { this.koStage = 'down'; this.phaseT = 0; } return; }
+    if (this.phaseT > 1.6) {
+      const n = 1 - this.koSlot; this.score[n]++; w.state = 'win'; w.action = null; w.y = 0; w.t = 0; w.animT = 0; this.phase = 'roundend'; this.phaseT = 0; this.roundWinner = n;
+      this.emit('roundwin', { slot: n, perfect: w.hp >= 100 });
+      if (this.score[n] >= this.winsNeeded) this.matchWinner = n;
+    }
+  }
+
+  /* خط الضربة عند لحظة التأثير */
+  resolveHit(f, o, a, k) {
+    const r = a.r, name = a.name, S = root.MAJLIS_SCALE || 1.25;
+    const mz = MUZZLE[f.id], cy = -mz[1] * S, mx = f.x + a.face * mz[0] * S;
+    if (BASIC[name]) {
+      const dist = Math.abs(o.x - f.x);
+      const ok = dist <= r.reach && this.inFront(f, o, a.face) && o.y < (name === 'low' ? 60 : 110);
+      if (ok) this.strike(f, o, r, k, {});
+      else this.emit('whiff', { slot: f.slot });
+      return;
+    }
+    const dist = Math.abs(o.x - f.x);
+    if (r.meteor) {
+      // نيزك مستقل: يثبّت موقع الخصم لحظة التوهج وينزل من فوق خلال 0.32 ثانية
+      const near = dist <= r.reach;
+      const tx = clamp(near ? o.x : f.x + a.face * 320, this.left, this.right);
+      this.meteors.push({ x: tx, t: 0, warn: 0.32, life: 0.72, struck: false, owner: f.slot, r, k, big: name === 'super', face: a.face });
+      this.emit('meteor', { slot: f.slot });
+      return;
+    }
+    if (r.proj) {
+      const P = r.proj;
+      this.proj.push({ x: mx, y: P.ground ? 26 : cy, vx: a.face * P.speed, owner: f.slot, r, k, kind: P.kind, w: P.w || 55, top: P.ground ? 30 : P.top || 120, ground: !!P.ground, t: 0, life: r.reach / P.speed + 0.2, face: a.face });
+      return;
+    }
+    if (r.lock) {
+      const near = dist <= r.reach;
+      this.fx.push({ kind: r.fx, x: mx, y: cy, tx: near ? o.x : f.x + a.face * 300, follow: near ? o.slot : -1, t: 0, life: r.lock + 0.45, face: a.face });
+      if (near) this.locks.push({ t: 0, at: r.lock, owner: f.slot, r, k });
+      return;
+    }
+    if (r.stream) {
+      this.streams.push({ kind: r.fx, owner: f.slot, face: a.face, x: mx, y: cy, t: 0, life: r.stream.life, half: r.stream.half, front: 0, arrived: -1, done: false, r, k });
+      return;
+    }
+    const hit = dist <= r.reach && this.inFront(f, o, a.face) && o.y < 100;
+    const endX = r.full ? (a.face > 0 ? WORLD + 60 : -60) : hit ? o.x : f.x + a.face * r.reach;
+    this.fx.push({ kind: r.fx, x: mx, y: cy, tx: endX, t: 0, life: name === 'super' ? 0.5 : 0.34, face: a.face, hit });
+    if (hit) this.strike(f, o, r, k, { special: true });
+  }
+
+  /* ---------- تحديث مقاتل واحد ---------- */
+  updateFighter(f, o, inp, dt) {
+    f.flash = Math.max(0, f.flash - dt); f.invuln = Math.max(0, f.invuln - dt);
+    f.animT += dt; f.t += dt;
+    if (f.hitTimer > 0) { f.hitTimer -= dt; if (f.hitTimer <= 0 && f.state !== 'hit') { f.hits = 0; f.chain = 0; } }
+    if (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch') { if (f.hits && f.hitTimer <= 0) f.hits = 0; }
+    if (f.buffer) { f.buffer.t -= dt; if (f.buffer.t <= 0) f.buffer = null; }
+    if (f.state === 'ko' || f.state === 'win') { f.guard = false; this.applyVx(f, dt, 9); return; }
+    if (f.hp <= 0 && f.state !== 'fall' && f.state !== 'ko' && f.state !== 'down') { this.knockdown(f, -f.face, 1.2); }
+
+    // ملاحظة التهديد للدفاع بالرجوع للخلف
+    const away = f.face === 1 ? inp.left : inp.right;
+    const threat = o.state === 'attack' && Math.abs(o.x - f.x) < 360 || this.proj.some(p => p.owner !== f.slot && Math.abs(p.x - f.x) < 420) || this.meteors.some(p => p.owner !== f.slot && !p.struck && Math.abs(p.x - f.x) < 200);
+    const canGuard = !this.busy(f) && !f.air && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch');
+    f.guard = canGuard && (!!inp.down || (!!away && threat));
+    f.low = f.guard && !!inp.down && (threat || !!away);
+    f.guardT = f.guard ? f.guardT + dt : 0;
+
+    switch (f.state) {
+      case 'idle': case 'walk': case 'crouch': case 'run': {
+        f.face = o.x >= f.x ? 1 : -1;
+        // نقرتان على السهم: للأمام ركض، للخلف اندفاعة خلفية
+        if (inp.pleft || inp.pright) {
+          const d = inp.pright ? 1 : -1;
+          if (f.tapDir === d && this.now - f.tapT < 0.28 && !inp.down && (this.phase === 'fight' || this.training)) {
+            f.tapDir = 0;
+            if (d === f.face) { f.state = 'run'; f.animT = 0; }
+            else { f.state = 'backdash'; f.t = 0; f.invuln = 0.16; f.guard = false; this.emit('dash', { slot: f.slot }); break; }
+          } else { f.tapDir = d; f.tapT = this.now; }
+        }
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        if (f.state === 'attack' || f.state === 'jump') break;
+        const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+        if (inp.run && f.state !== 'run' && dx === f.face) { f.state = 'run'; f.animT = 0; }
+        if (inp.down) { if (f.state !== 'crouch') f.animT = 0; f.state = 'crouch'; f.walkDir = 0; this.applyVx(f, dt, 18); }
+        else if (f.state === 'run' && dx === f.face) { if (Math.abs(o.x - f.x) > 100) f.x = clamp(f.x + dx * 560 * dt, this.left, this.right); else { f.state = 'idle'; f.animT = 0; } }
+        else if (dx) {
+          const fwd = dx === f.face; const sp = fwd ? 275 : 225;
+          const nx = clamp(f.x + dx * sp * dt, this.left, this.right);
+          if (Math.abs(nx - o.x) <= 1040 || Math.abs(nx - o.x) < Math.abs(f.x - o.x)) f.x = nx;
+          if (f.state !== 'walk' || f.walkDir !== (fwd ? 1 : -1)) f.animT = 0; f.state = 'walk'; f.walkDir = fwd ? 1 : -1;
+        } else { if (f.state !== 'idle') f.animT = 0; f.state = 'idle'; f.walkDir = 0; this.applyVx(f, dt, 18); }
+        break;
+      }
+      case 'backdash': {
+        if (f.t < 0.40) { const nx = clamp(f.x - f.face * 520 * dt, this.left, this.right); if (Math.abs(nx - o.x) <= 1040) f.x = nx; }
+        if (f.t >= 0.52) { f.state = 'idle'; f.animT = 0; }
+        break;
+      }
+      case 'attack': {
+        const a = f.action; a.t += dt;
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        const r = a.r;
+        if (r.rush && a.t >= r.rush[0] && a.t <= r.rush[1] && Math.abs(o.x - f.x) > 100) f.x = clamp(f.x + a.face * r.rush[2] * dt, this.left, this.right);
+        if (r.dash && !a.dashed && a.t >= r.dash.from && a.t <= r.dash.to) {
+          if (Math.abs(o.x - f.x) > 90) f.x = clamp(f.x + a.face * r.dash.speed * dt, this.left, this.right);
+          if (Math.abs(o.x - f.x) <= r.dash.range && this.inFront(f, o, a.face) && o.y < 110) { a.dashed = true; this.strike(f, o, r, 0, { special: true }); }
+          this.fx.push({ kind: 'dash', x: f.x - a.face * 40, y: 120, tx: f.x, t: 0, life: 0.16, face: a.face });
+        }
+        while (a.hi < r.hit.length && a.t >= r.hit[a.hi]) { const k = a.hi++; this.resolveHit(f, o, a, k); if (f.state !== 'attack') break; }
+        if (f.state === 'attack' && a.t >= a.dur) {
+          f.state = 'idle'; f.action = null; f.animT = 0;
+          if (f.buffer) { const b = f.buffer; f.buffer = null; if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name); }
+        } else if (f.state === 'attack' && a.t > a.dur * 0.62 && f.buffer && (a.name === 'light' || a.name === 'kick' || a.name === 'low')) {
+          const b = f.buffer; f.buffer = null; if (b.name !== 'jump') { f.state = 'idle'; f.action = null; this.begin(f, b.name); } else f.buffer = b;
+        }
+        this.applyVx(f, dt, 14);
+        break;
+      }
+      case 'jump': {
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        f.vy += 2700 * dt; f.y -= f.vy * dt;     // y موجب = فوق الأرض
+        f.x = clamp(f.x + f.jumpVx * dt, this.left, this.right);
+        if (Math.abs(f.x - o.x) > 1040 && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
+        if (f.airAtk) {
+          const A = f.airAtk, r = A.r; A.t += dt;
+          if (!A.done && A.t >= r.from && A.t <= r.to) {
+            const dist = Math.abs(o.x - f.x), dy = f.y - o.y;
+            if (dist <= r.reach && this.inFront(f, o, A.face) && dy < 210 && dy > -60) { A.done = true; this.strike(f, o, r, 0, {}); }
+          }
+          if (f.airAtk && A.t >= A.dur) f.airAtk = null;
+        }
+        if (f.y <= 0 && f.vy > 0) {
+          f.y = 0; f.vy = 0; f.airAtk = null; f.state = 'land'; f.t = 0; this.emit('land', { slot: f.slot });
+        }
+        break;
+      }
+      case 'land': {
+        if (f.t >= 0.13) { f.state = 'idle'; f.animT = 0; if (f.buffer) { const b = f.buffer; f.buffer = null; if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name); } }
+        this.applyVx(f, dt, 20); f.face = o.x >= f.x ? 1 : -1;
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        break;
+      }
+      case 'hit': case 'blockstun': {
+        f.stun -= dt; if (f.state === 'blockstun') f.guardT += dt; this.applyVx(f, dt, 10);
+        if (f.state === 'blockstun' && inp.down) f.guard = true;
+        if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; }
+        break;
+      }
+      case 'fall': {
+        f.vy += 2200 * dt; f.y -= f.vy * dt; f.x = clamp(f.x + f.vx * dt, this.left, this.right);
+        if (f.y <= 0 && f.vy > 0) { f.y = 0; f.vy = 0; f.vx *= 0.3; f.state = f.hp <= 0 ? 'ko' : 'down'; f.t = 0; this.shake = Math.max(this.shake, 6); this.emit('thud', { slot: f.slot }); }
+        break;
+      }
+      case 'down': {
+        this.applyVx(f, dt, 12);
+        if (f.t >= 0.7) { f.state = 'getup'; f.t = 0; f.invuln = 0.45; }
+        break;
+      }
+      case 'getup': {
+        if (f.t >= 0.42) { f.state = 'idle'; f.animT = 0; f.hits = 0; f.chain = 0; }
+        break;
+      }
+    }
+  }
+  applyVx(f, dt, damp) {
+    if (!f.vx) return;
+    f.x = clamp(f.x + f.vx * dt, this.left, this.right);
+    f.vx *= Math.exp(-damp * dt); if (Math.abs(f.vx) < 8) f.vx = 0;
+  }
+
+  /* ---------- الكمبيوتر ---------- */
+  aiInput(f, o, st, dt) {
+    const D = { easy: { react: 0.55, aggr: 0.45, block: 0.28, comboP: 0.15, superP: 0.35 }, normal: { react: 0.32, aggr: 0.7, block: 0.5, comboP: 0.26, superP: 0.6 }, hard: { react: 0.16, aggr: 0.95, block: 0.72, comboP: 0.34, superP: 0.85 } }[this.difficulty];
+    const inp = Object.assign({}, IN0);
+    if (this.training) return inp;
+    const dist = Math.abs(o.x - f.x), dir = o.x >= f.x ? 1 : -1;
+    const walk = (d) => { if (d > 0) inp.right = 1; else inp.left = 1; };
+    st.t -= dt; st.guard -= dt;
+    // رد الفعل: إذا الخصم يهاجم قريب → دفاع
+    if (st.guard <= 0 && o.state === 'attack' && dist < 330 && this.rand() < D.block * dt * 6) st.guard = 0.35 + this.rand() * 0.3;
+    const flame = this.streams.some(s => s.owner !== f.slot) || (o.id === 'feast' && o.state === 'attack' && o.action && (o.action.name === 'combo' || o.action.name === 'super'));
+    if (st.guard <= 0 && flame && this.rand() < D.block * dt * 7) st.guard = 0.9;   // ينزل راسه عن اللهيب
+    if (st.guard > 0 && !f.air) { inp.down = 1; return inp; }
+    if (this.proj.some(p => p.ground && p.owner !== f.slot && Math.abs(p.x - f.x) < 230) && this.rand() < D.block * dt * 12) { inp.up = 1; inp.pup = 1; return inp; }
+    if (this.busy(f) || f.air) return inp;
+    if (st.hold > 0) { st.hold -= dt; if (st.plan === 'run') { walk(dir); inp.run = 1; if (dist < 200) st.hold = 0; } else if (st.plan === 'in') walk(dir); else if (st.plan === 'out') walk(-dir); return inp; }
+    if (st.t > 0) return inp;
+    st.t = D.react * (0.6 + this.rand() * 0.8);
+    const r = this.rand(); const sp = SPECIAL[f.id];
+    if (f.energy >= this.superCost && dist < sp.super.reach * 0.9 && this.rand() < D.superP) { inp.ptriangle = 1; return inp; }
+    if (dist < sp.combo.reach && dist > 230 && r < D.comboP) { inp.pcombo = 1; return inp; }
+    if (dist < 185) {
+      if (r < D.aggr * 0.75) { const v = this.rand(); if (v < 0.4) inp.pcross = 1; else if (v < 0.62) inp.pcircle = 1; else if (v < 0.76) { inp.down = 1; inp.pcircle = 1; } else inp.psquare = 1; }
+      else if (r < 0.9) { st.plan = 'out'; st.hold = 0.25 + this.rand() * 0.3; }
+      else { inp.up = 1; inp.pup = 1; if (this.rand() < 0.5) inp.right = 1; }
+      return inp;
+    }
+    if (dist < 330 && r < 0.18) { inp.pup = 1; if (dir > 0) inp.right = 1; else inp.left = 1; return inp; }
+    if (dist > 520 && r < D.aggr * 0.45) { st.plan = 'run'; st.hold = 0.4; return inp; }
+    if (r < D.aggr) { st.plan = 'in'; st.hold = 0.2 + this.rand() * 0.45; } else { st.plan = 'out'; st.hold = 0.15 + this.rand() * 0.2; }
+    return inp;
+  }
+
+  /* ---------- الخطوة الرئيسية ---------- */
+  step(dt, inputs) {
+    dt = clamp(dt, 0, 0.05); this.events = [];
+    this.now += dt; this.shake = Math.max(0, this.shake - dt * 30);
+    this.fx = this.fx.filter(f => (f.t += dt) < f.life);
+    this.phaseT += dt;
+    const ins = [inputs && inputs[0] || IN0, inputs && inputs[1] || IN0];
+    // مؤقتات التوقف (ضربة / سوبر)
+    if (this.freeze > 0) { this.freeze -= dt; return this.afterStep(dt); }
+    if (this.hitstop > 0) { this.hitstop -= dt; return this.afterStep(dt); }
+
+    // مراحل الجولة
+    if (this.phase === 'intro') {
+      if (this.phaseT > 0.9 && this.announced < 1) { this.announced = 1; this.emit('ready'); }
+      if (this.phaseT > 1.9) { this.phase = 'fight'; this.phaseT = 0; this.emit('fight'); }
+      this.f.forEach(x => { x.animT += dt; });
+      return this.afterStep(dt);
+    }
+    if (this.phase === 'ko') { this.koStep(dt); return this.afterStep(dt); }
+    const run = this.phase === 'fight' || this.training;
+    if (this.phase === 'fight' && !this.training) {
+      this.time = Math.max(0, this.time - dt);
+      if (this.time <= 0) this.timeUp();
+    }
+    const d2 = dt;
+    if (run) {
+      for (let i = 0; i < 2; i++) {
+        const f = this.f[i], o = this.f[1 - i];
+        let inp = ins[i];
+        if (!this.slots[i].human) { inp = this.aiInput(f, o, this.ai[i], d2); }
+        this.updateFighter(f, o, inp, d2);
+      }
+      this.updateProjectiles(d2);
+      this.updateStreams(d2);
+      // فصل المقاتلين
+      const a = this.f[0], b = this.f[1];
+      if (!a.air && !b.air || (Math.abs(a.y - b.y) < 60)) {
+        const d = b.x - a.x, side = Math.sign(d) || 1;
+        const lying = x => x.state === 'fall' || x.state === 'ko' || x.state === 'down' || x.state === 'getup';
+        if (Math.abs(d) < 74 && !lying(a) && !lying(b)) {
+          const push = (74 - Math.abs(d)) / 2;
+          a.x = clamp(a.x - side * push, this.left, this.right); b.x = clamp(b.x + side * push, this.left, this.right);
+          if (Math.abs(b.x - a.x) < 74) { if (b.x >= this.right - 1) a.x = b.x - side * 74; else if (a.x <= this.left + 1) b.x = a.x + 74; }
+        }
+      }
+      // تدريب
+      if (this.training) {
+        const dm = this.f[1]; const pl = this.f[0];
+        if (dm.hp <= 0) { if (dm.state === 'ko') { dm.refill -= dt; if (dm.refill <= 0) { dm.hp = 100; dm.state = 'getup'; dm.t = 0; dm.invuln = 0.5; } } }
+        else if (dm.state === 'idle' && dm.hp < 100 && this.now - (dm.lastHit || 0) > 2) dm.hp = Math.min(100, dm.hp + 30 * dt);
+        if (pl.energy < 100 && pl.state === 'idle') pl.energy = Math.min(100, pl.energy + 40 * dt);
+        if (pl.hp < 100 && this.now - (pl.lastHit || 0) > 2) pl.hp = Math.min(100, pl.hp + 40 * dt);
+      }
+    }
+    if (this.phase === 'roundend' && this.phaseT > 2.6) {
+      if (this.matchWinner >= 0) { this.phase = 'matchend'; this.phaseT = 0; this.emit('matchend', { slot: this.matchWinner }); }
+      else this.startRound();
+    } else if (this.phase === 'draw' && this.phaseT > 2.2) { this.startRound(); }
+    return this.afterStep(dt);
+  }
+  timeUp() {
+    const a = this.f[0].hp, b = this.f[1].hp;
+    this.emit('timeup');
+    if (a === b) { this.phase = 'draw'; this.phaseT = 0; this.draws++; this.emit('draw'); this.round--; return; }
+    const loser = a > b ? 1 : 0; this.koSlot = loser; this.phase = 'ko'; this.koStage = 'down'; this.phaseT = 0; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.emit('ko', { slot: loser, time: true });
+    this.f.forEach(x => { if (x.state !== 'jump') { x.state = 'idle'; x.action = null; } x.guard = false; });
+  }
+  updateProjectiles(dt) {
+    for (const p of this.proj) {
+      p.t += dt; p.x += p.vx * dt;
+      const tgt = this.f[1 - p.owner], att = this.f[p.owner];
+      if (!p.dead && Math.abs(tgt.x - p.x) < p.w && tgt.y < p.top && tgt.state !== 'fall' && tgt.state !== 'down' && tgt.state !== 'ko' && tgt.state !== 'getup' && tgt.invuln <= 0) {
+        p.dead = true;
+        this.strike(att, tgt, p.r, p.k, { special: true });
+        this.fx.push({ kind: 'burst-' + p.kind, x: p.x, y: p.y, tx: p.x, t: 0, life: 0.28, face: p.face });
+      }
+      if (p.x < 0 || p.x > WORLD || p.t > p.life) p.dead = true;
+    }
+    this.proj = this.proj.filter(p => !p.dead);
+    for (const q of this.meteors) {
+      q.t += dt;
+      if (!q.struck && q.t >= q.warn) {
+        q.struck = true; this.shake = Math.max(this.shake, q.big ? 10 : 6); this.emit('thud', { slot: q.owner });
+        const tgt = this.f[1 - q.owner], att = this.f[q.owner];
+        if (Math.abs(tgt.x - q.x) < 105 && tgt.y < 90) this.strike(att, tgt, q.r, q.k, { special: true });
+      }
+    }
+    this.meteors = this.meteors.filter(q => q.t < q.life);
+    for (const l of this.locks) {
+      l.t += dt;
+      if (l.t >= l.at) { l.done = true; this.strike(this.f[l.owner], this.f[1 - l.owner], l.r, l.k, { special: true }); }
+    }
+    this.locks = this.locks.filter(l => !l.done);
+  }
+  /* اللهيب: يتقدم لآخر الساحة، ويصيب من يكون واقف لما يوصله */
+  updateStreams(dt) {
+    for (const s of this.streams) {
+      s.t += dt;
+      const att = this.f[s.owner], tgt = this.f[1 - s.owner];
+      if (att.state === 'hit' || att.state === 'fall' || att.state === 'down') { s.t = s.life; continue; }
+      const end = s.face > 0 ? WORLD + 60 : -60;
+      s.front = Math.min(Math.abs(end - s.x), FLAME_SPEED * s.t);
+      const d = (tgt.x - att.x) * s.face;
+      if (s.done || d < -20) continue;
+      if (s.arrived < 0 && s.front >= (tgt.x - s.x) * s.face - 40) s.arrived = s.t;
+      if (s.arrived < 0 || s.t - s.arrived > FLAME_HOLD) continue;
+      if (tgt.state === 'crouch' || tgt.y >= FLAME_JUMP) continue;   // تفاداها
+      if (this.strike(att, tgt, s.r, s.k, { special: true, unblockable: true })) { s.done = true; if (this.phase === 'ko') return; }
+    }
+    this.streams = this.streams.filter(s => s.t < s.life);
+    for (const f of this.f) f.ducking = f.state === 'crouch' && this.streams.some(s => s.owner !== f.slot);
+  }
+  afterStep(dt) {
+    const a = this.f[0], b = this.f[1];
+    const tc = clamp((a.x + b.x) / 2 - VIEW / 2, 0, WORLD - VIEW);
+    this.camera += (tc - this.camera) * (1 - Math.exp(-8 * dt));
+  }
+}
+
+root.MajlisEngine = { Match, Fighter, BASIC, AIR, SPECIAL, MUZZLE, IN0, WORLD, VIEW, STEP, clamp };
+if (typeof module !== 'undefined') module.exports = root.MajlisEngine;
+})(typeof window !== 'undefined' ? window : globalThis);

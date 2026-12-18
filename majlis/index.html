@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>المجلس فايتر | AL MAJLIS FIGHTER</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+<div id="app">
+  <canvas id="cv" width="1280" height="720"></canvas>
+
+  <!-- ===== شريط القتال (HUD) ===== -->
+  <div id="hud" hidden>
+    <div class="side" id="hud1">
+      <div class="top"><img class="face" id="face1" alt=""><div class="nm"><b id="name1"></b><small id="tag1">P1</small></div><div class="pips" id="pips1"></div></div>
+      <div class="bar hp"><i id="hp1"></i><u id="hpghost1"></u></div>
+      <div class="bar en"><i id="en1"></i><s></s><em id="sup1">سوبر</em></div>
+      <div class="combo" id="cm1"><span></span><span></span><span></span></div>
+    </div>
+    <div id="timer">99</div>
+    <div class="side r" id="hud2">
+      <div class="top"><img class="face" id="face2" alt=""><div class="nm"><b id="name2"></b><small id="tag2">CPU</small></div><div class="pips" id="pips2"></div></div>
+      <div class="bar hp"><i id="hp2"></i><u id="hpghost2"></u></div>
+      <div class="bar en"><i id="en2"></i><s></s><em id="sup2">سوبر</em></div>
+      <div class="combo" id="cm2"><span></span><span></span><span></span></div>
+    </div>
+    <div id="hits1" class="hits"></div><div id="hits2" class="hits r"></div>
+    <div id="trainInfo" hidden></div>
+    <button id="pauseBtn" class="icon" aria-label="إيقاف">⏸</button>
+  </div>
+  <div id="banner"></div>
+  <div id="superBanner"></div>
+
+  <!-- ===== الشاشات ===== -->
+  <section class="screen" id="s-title">
+    <div id="pressAny">اضغط أي زر للبدء</div>
+    <div class="tpanel" id="tMenu" hidden>
+      <button class="big" data-act="new">لعبة جديدة</button>
+      <div class="row">
+        <button class="sm" data-act="arcade">أركيد</button>
+        <button class="sm" data-act="training">تدريب</button>
+        <button class="sm" data-act="help">طريقة اللعب</button>
+        <button class="sm" data-act="settings">⚙ الإعدادات</button>
+        <button class="sm" data-act="full" id="fullBtn">⛶ ملء الشاشة</button>
+      </div>
+    </div>
+    <div class="tpanel" id="tMode" hidden>
+      <div class="row">
+        <button class="big" data-act="single">لعب فردي<small>أنت ضد الكمبيوتر</small></button>
+        <button class="big" data-act="duo">لعب ثنائي<small>لشخصين</small></button>
+      </div>
+      <div class="row"><button class="sm" data-act="tback">↩ رجوع</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="s-select" hidden>
+    <div class="ticker" aria-hidden="true"><span></span></div>
+    <header><h2 id="selTitle">اختر مقاتلك</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <div class="prev left" id="prevL"><div class="bust"><img alt=""><span class="q">؟</span><canvas width="320" height="280"></canvas><small class="who">P1</small></div><div class="plate"><b class="nm"></b><i class="en"></i></div><p class="mv"></p></div>
+    <div class="prev right" id="prevR"><div class="bust"><img alt=""><span class="q">؟</span><canvas width="320" height="280"></canvas><small class="who">P2</small></div><div class="plate"><b class="nm"></b><i class="en"></i></div><p class="mv"></p></div>
+    <div class="grid" id="charGrid"></div>
+    <button class="primary go" id="selGo">اختيار</button>
+  </section>
+
+  <section class="screen" id="s-stage" hidden>
+    <header><h2>اختر الساحة</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <div class="stagegrid" id="stageGrid"></div>
+  </section>
+
+  <section class="screen" id="s-vs" hidden>
+    <div class="vsbox"><div class="vside l"><img class="bigface" alt=""><canvas width="320" height="280"></canvas><b></b><i></i></div><div class="vs">VS</div><div class="vside r"><img class="bigface" alt=""><canvas width="320" height="280"></canvas><b></b><i></i></div></div>
+    <p class="stagename" id="vsStage"></p><p class="rnd" id="vsRound"></p>
+  </section>
+
+  <section class="screen" id="s-result" hidden>
+    <div class="winner"><canvas width="320" height="280"></canvas><div><small id="resTag"></small><h2 id="resName"></h2><p id="resSub"></p></div></div>
+    <nav class="menu row" id="resMenu"></nav>
+  </section>
+
+  <section class="screen" id="s-pause" hidden>
+    <h2>إيقاف مؤقت</h2>
+    <nav class="menu" id="pauseMenu">
+      <button data-act="resume"><b>استئناف</b></button>
+      <button data-act="restart"><b>إعادة المباراة</b></button>
+      <button data-act="moves"><b>قائمة الحركات</b></button>
+      <button data-act="settings"><b>الإعدادات</b></button>
+      <button data-act="quit"><b>القائمة الرئيسية</b></button>
+    </nav>
+  </section>
+
+  <section class="screen" id="s-help" hidden>
+    <header><h2>طريقة اللعب</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <div class="helpbody" id="helpBody"></div>
+  </section>
+
+  <section class="screen" id="s-settings" hidden>
+    <header><h2>الإعدادات</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <div class="setbody">
+      <section>
+        <h3>الصوت</h3>
+        <div class="setrow"><span>الصوت</span><button class="sm" id="muteBtn"></button></div>
+        <div class="setrow" data-vol="master"><span>الصوت العام</span><button class="sm" data-d="-1">−</button><div class="meter"><i></i></div><button class="sm" data-d="1">+</button><b></b></div>
+        <div class="setrow" data-vol="hits"><span>صوت الضربات</span><button class="sm" data-d="-1">−</button><div class="meter"><i></i></div><button class="sm" data-d="1">+</button><b></b></div>
+        <div class="setrow" data-vol="ui"><span>القوائم والإعلان</span><button class="sm" data-d="-1">−</button><div class="meter"><i></i></div><button class="sm" data-d="1">+</button><b></b></div>
+      </section>
+      <section>
+        <h3>التحكم</h3>
+        <p id="devLine"></p>
+        <button class="primary" id="layoutBtn">تعديل أماكن الأزرار</button>
+        <p class="hint">صغّر وكبّر وحرّك الأسهم و✕ ○ □ △ على كيفك، وتنحفظ على هالجهاز.</p>
+        <div class="keys" id="keysInfo"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===== أزرار اللمس ===== -->
+  <div id="touch" hidden>
+    <div class="dpad">
+      <button data-k="up" aria-label="قفز">▲</button>
+      <button data-k="left" aria-label="يسار">◀</button>
+      <button data-k="right" aria-label="يمين">▶</button>
+      <button data-k="down" aria-label="دفاع">▼</button>
+    </div>
+    <div class="acts">
+      <button data-k="triangle" class="tri" aria-label="سوبر">△</button>
+      <button data-k="square" class="sq" aria-label="لكمة قوية">□</button>
+      <button data-k="circle" class="ci" aria-label="رفسة">○</button>
+      <button data-k="cross" class="cr" aria-label="لكمة خفيفة">✕</button>
+    </div>
+  </div>
+  <!-- ===== تعديل أماكن الأزرار ===== -->
+  <div id="editor" hidden>
+    <div class="edbar">
+      <p>اسحب الزر لمكانه — المسه عشان تكبّره أو تصغّره</p>
+      <div class="row">
+        <button class="sm" data-ed="minus">− الزر</button><button class="sm" data-ed="plus">+ الزر</button>
+        <button class="sm" data-ed="allminus">− الكل</button><button class="sm" data-ed="allplus">+ الكل</button>
+        <button class="sm" data-ed="fade">الشفافية</button>
+        <button class="sm" data-ed="reset">↺ الأصلي</button><button class="sm" data-ed="cancel">إلغاء</button><button class="primary sm" data-ed="save">حفظ ✔</button>
+      </div>
+    </div>
+  </div>
+  <div id="rotate" hidden>📱↻ دوّر الجوال أفقياً لتجربة أفضل <button class="sm" id="rotateX">تمام</button></div>
+  <div id="toast"></div>
+</div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/render.js"></script>
+<script src="js/title.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
