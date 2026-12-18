@@ -98,6 +98,7 @@ function setupTouch() {
 }
 
 /* ---------- الأزرار ---------- */
+$('siteBtn').onclick = () => { location.href = location.protocol === 'https:' ? '../' : 'https://boshaf3-ops.github.io/yamma-box/'; };
 $('solo').onclick = () => { mode = 1; showScreen('select'); selectHero(selected); };
 $('duo').onclick = () => { mode = 2; selected = 'shafi'; toMap(); };
 $('selectBack').onclick = toTitle; $('mapBack').onclick = toTitle;

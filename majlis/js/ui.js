@@ -105,6 +105,7 @@
     else if (a === 'help') { S.helpFrom = 'menu'; buildHelp(); show('s-help'); }
     else if (a === 'settings') openSettings('menu');
     else if (a === 'full') { toggleFull(); }
+    else if (a === 'site') { location.href = location.protocol === 'https:' ? '../' : 'https://boshaf3-ops.github.io/yamma-box/'; }
   });
   function toggleFull() {
     const el = document.documentElement;
