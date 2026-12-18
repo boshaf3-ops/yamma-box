@@ -138,7 +138,7 @@ function tick(t) {
 /* ---------- الإقلاع ---------- */
 loadAll((u) => { $('loadBar').style.width = Math.round(u * 100) + '%'; }).then(() => {
   $('map').style.backgroundImage = 'url(img/ui/house.webp)';
-  $('titleArt').src = 'img/ui/title.webp'; $('endArt').src = 'img/ui/end.webp';
+  $('titleArt').src = 'img/ui/cover.webp'; $('endArt').src = 'img/ui/end.webp';
   $('selShafiImg').src = 'img/ui/shafi.webp'; $('selKhaledImg').src = 'img/ui/khaled.webp';
   $('loading').remove(); toTitle(); requestAnimationFrame(tick);
 });
