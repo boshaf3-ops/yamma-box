@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>YAMMA BOX · يما بوكس</title>
+<meta name="claude:search" content="الصفحة الرئيسية لموقع ألعاب عائلي فيه لعبة مغامرة شافع وخالد جاهزة للعب، باسم يما بوكس بتصميم غامق بنفسجي وأخضر. فيها واجهة كبيرة وتصنيفات وبحث وأماكن للألعاب القادمة.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c101b">
+<link rel="icon" href="logo.png">
+<style>
+@font-face { font-family: Cairo; src: url(cairo.ttf); font-weight: 200 1000; }
+:root { --bg:#0c101b; --bar:#121726; --card:#171d2e; --line:#2a3148; --text:#f5f6fb; --muted:#a5acc2; --green:#27c07d; --mint:#3fe39a; --purple:#9b6cff; }
+* { box-sizing: border-box; }
+html { background: var(--bg); scroll-behavior: smooth; scroll-padding-top: 130px; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--text); font-family: Cairo, system-ui, sans-serif;
+  background: radial-gradient(60% 40% at 100% 0, #3a1f6b66, transparent), radial-gradient(60% 40% at 0 100%, #0f4a3a55, transparent), var(--bg); }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.wrap { max-width: 1200px; margin: 0 auto; }
+
+header { position: sticky; top: 0; z-index: 3; background: #121726f2; border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: max(10px, env(safe-area-inset-top)) 18px 10px; }
+.brand { display: flex; align-items: center; gap: 8px; direction: ltr; }
+.brand img { width: 42px; height: 45px; }
+.brand b { display: block; font-size: 1.05rem; font-weight: 1000; line-height: 1.1; letter-spacing: .03em; }
+.brand b i { font-style: normal; color: var(--mint); }
+.brand small { display: block; text-align: center; font-size: .6rem; font-weight: 700; letter-spacing: .42em; }
+nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; order: 3; width: 100%; }
+nav button { flex: none; background: none; border: 0; border-bottom: 3px solid transparent; padding: 4px 10px; font-weight: 800; font-size: .88rem; }
+nav button[aria-current="true"] { color: var(--mint); border-bottom-color: var(--green); }
+.tools { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
+.icon { display: grid; place-items: center; width: 34px; height: 34px; background: none; border: 0; border-radius: 9px; padding: 0; }
+.search { display: none; align-items: center; gap: 6px; background: #1b2133; border: 1px solid var(--line); border-radius: 9px; padding: 3px 10px; color: var(--muted); }
+.search input { width: 130px; background: none; border: 0; color: var(--text); font-size: .85rem; }
+.signin { background: none; border: 0; font-weight: 800; font-size: .85rem; white-space: nowrap; padding: 0; }
+.btn { display: inline-block; border: 1px solid #ffffff30; border-radius: 10px; padding: 10px 22px; font-weight: 900; background: #ffffff0a; }
+.btn.green { background: linear-gradient(180deg, #2fd08a, #1c9c63); border-color: #6cf0b4; color: #04160e; box-shadow: 0 0 22px #27c07d66; }
+header .btn { padding: 5px 16px; font-size: .85rem; }
+@media (min-width: 1100px) { nav { order: 0; width: auto; } .search { display: flex; } }
+@media (max-width: 480px) { .signin { display: none; } header .wrap { gap: 6px 8px; padding-inline: 12px; } .tools { gap: 2px; } .icon { width: 28px; } header .btn { padding: 4px 10px; font-size: .78rem; } .brand img { width: 36px; height: 38px; } .brand b { font-size: .92rem; } }
+
+.hero { position: relative; overflow: hidden; border-bottom: 2px solid #27c07d88; background: #0d1120; }
+.copy { position: relative; z-index: 1; padding: 18px 20px 26px; }
+.hero h1 { margin: 0; font-size: clamp(1.9rem, 6vw, 3.4rem); font-weight: 1000; line-height: 1.35; }
+.hero h1 span { display: block; color: var(--mint); }
+.hero h1 i { font-style: normal; color: var(--purple); }
+.hero p { margin: 8px 0 20px; color: #c3b8ee; font-size: 1.05rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; }
+.badges { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.badges span { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #171d2ee6; border-radius: 9px; padding: 5px 12px; font-size: .8rem; font-weight: 700; }
+.badges svg { color: var(--mint); }
+.show { padding: 14px 14px 0; min-width: 0; }
+.slides { display: grid; }
+.slide { grid-area: 1 / 1; margin: 0; opacity: 0; visibility: hidden; transition: opacity .7s, visibility .7s; }
+.slide.on { opacity: 1; visibility: visible; }
+.frame { overflow: hidden; border-radius: 16px; border: 1px solid #9b6cff66; box-shadow: 0 0 34px #9b6cff33; aspect-ratio: 16 / 9; }
+.frame > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.slide.on .frame > * { animation: zoom 4.5s ease-out both; }
+@keyframes zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+.slide figcaption { display: flex; justify-content: center; align-items: center; gap: 10px; padding-top: 10px; font-weight: 900; }
+.slide figcaption em { font-style: normal; font-size: .8rem; padding: 1px 14px; border-radius: 99px; background: var(--green); color: #04160e; }
+.dots { display: flex; justify-content: center; gap: 4px; padding-top: 4px; }
+.dots button { width: 30px; height: 24px; padding: 0; border: 0; background: none; }
+.dots button::before { content: ""; display: block; height: 5px; border-radius: 9px; background: var(--line); }
+.dots button[aria-current="true"]::before { background: var(--mint); }
+@media (min-width: 800px) {
+  .hero { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; }
+  .copy { padding: 40px 30px; }
+  .show { padding: 24px; }
+}
+
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 30px 18px 14px; }
+.head h2 { margin: 0; font-size: 1.4rem; font-weight: 1000; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin-inline-start: auto; max-width: 100%; scrollbar-width: none; padding: 2px; }
+.chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 3px 15px; font-size: .84rem; font-weight: 700; color: var(--muted); }
+.chip[aria-pressed="true"] { background: #9b6cff33; border-color: var(--purple); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; padding: 0 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; transition: transform .2s, border-color .2s; }
+.card:hover { transform: translateY(-4px); border-color: var(--purple); box-shadow: 0 0 26px #9b6cff44; }
+.pic { position: relative; }
+.pic img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+.pic em { position: absolute; top: 4%; right: 3%; width: 20%; height: 19%; display: grid; place-items: center; border-radius: 7px; background: var(--green); color: #04160e; font-style: normal; font-weight: 900; font-size: .75rem; text-align: center; }
+.info { padding: 12px; }
+.info h3 { margin: 0 0 6px; font-size: 1.05rem; font-weight: 900; }
+.tags { display: flex; gap: 6px; }
+.tags span { background: #252c42; border-radius: 7px; padding: 1px 9px; font-size: .72rem; color: #c8cde0; }
+.row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: .8rem; color: var(--muted); }
+.row .go { border: 1px solid var(--line); background: none; border-radius: 8px; padding: 3px 16px; font-weight: 900; color: var(--mint); }
+.empty { padding: 20px 18px; color: var(--muted); }
+footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 34px 16px calc(24px + env(safe-area-inset-bottom)); }
+#toast { position: fixed; z-index: 5; bottom: 24px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: #1d2438; border: 1px solid var(--green); border-radius: 12px; padding: 8px 18px; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .card, .slide { transition: none; } .slide.on .frame > * { animation: none; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="#home" aria-label="Yamma Box Gaming">
+    <img src="logo.png" alt="">
+    <span><b>YAMMA <i>BOX</i></b><small>GAMING</small></span>
+  </a>
+  <nav aria-label="التنقل">
+    <button type="button" data-go="home" aria-current="true">الرئيسية</button>
+    <button type="button" data-go="games">الألعاب</button>
+    <button type="button" data-soon="ركن العيلة">ركن العيلة</button>
+  </nav>
+  <div class="tools">
+    <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="ابحث" aria-label="ابحث عن لعبة"></label>
+    <button type="button" class="icon" data-soon="التنبيهات" aria-label="التنبيهات"><svg class="i" viewBox="0 0 24 24"><path d="M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 21h4"/></svg></button>
+    <button type="button" class="signin" data-soon="تسجيل الدخول">دخول</button>
+    <button type="button" class="btn green" data-go="games">العب الآن</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" id="home">
+    <div class="show" id="show" role="group" aria-label="ألعابنا">
+      <div class="slides" id="slides"></div>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="copy">
+      <h1>افتح صندوق <i>المتعة</i><span>والعب مع عيلتك</span></h1>
+      <p>ألعاب وتحديات تجمع أهل البيت.</p>
+      <div class="actions">
+        <button type="button" class="btn green" data-go="games">ابدأ اللعب</button>
+        <button type="button" class="btn" data-go="games">استكشف الألعاب</button>
+      </div>
+      <div class="badges">
+        <span><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6 .8-4.4 4.200 1.100 6-5.400-2.900-5.400 2.900 1.100-6-4.400-4.200 6-.8z"/></svg>للعيلة كلها</span>
+        <span><svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>دخول فوري</span>
+        <span><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="11" rx="1.500"/><rect x="15" y="9" width="6" height="11" rx="1.500"/><path d="M6 19h6"/></svg>جوال وكمبيوتر</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="games">
+    <div class="head"><h2>الألعاب الرائجة</h2><div class="chips" id="chips" role="group" aria-label="التصنيفات"></div></div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>ما في لعبة بهالبحث.</p>
+  </section>
+
+  <footer>YAMMA BOX GAMING · يما بوكس، ألعاب عيلتنا</footer>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const CATS = ['الكل', 'مغامرات', 'ذكاء', 'فريقين', 'تحديات', 'استراتيجية'];
+// قائمة الألعاب، وهي تغذّي العرض المتحرك والبطاقات.
+// لما تنزل لعبة: حط لها image (صورتها) و path (رابطها)، ويتغيّر «قريباً» إلى «العب».
+const stars = [[60,40],[150,90],[260,30],[420,70],[540,35],[600,120],[90,150],[340,110]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#fff" opacity=".7"/>`).join('');
+const scene = (from, to, body) => `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${from.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g${from.slice(1)})"/>${stars}${body}</svg>`;
+const GAMES = [
+  { name: 'مغامرة شافع وخالد', tags: ['مغامرات', 'تحديات'], image: 'card0.jpg', path: 'mama-box/' },
+  { name: 'لعبة المغامرة', tags: ['مغامرات', 'تحديات'], art: scene('#1b1546', '#0f5a53', '<circle cx="480" cy="100" r="48" fill="#ffe9a8"/><path d="M0 360L170 150l120 150 100-190 250 250z" fill="#2b2a6b"/><path d="M390 110l38 46-24-8-16 16-14-17-22 9z" fill="#fff"/><path d="M0 360V290q180-70 340 0t300-30v100z" fill="#123b3a"/><path d="M390 110V66l44 12-44 14" fill="#3fe39a" stroke="#3fe39a" stroke-width="4"/>') },
+  { name: 'لعبة الفرق', tags: ['فريقين', 'تحديات'], art: scene('#3b1668', '#12203f', '<path d="M225 120h190c70 0 108 150 62 168-34 13-60-48-92-48H255c-32 0-58 61-92 48-46-18-8-168 62-168z" fill="#9b6cff"/><path d="M245 155v64M213 187h64" stroke="#fff" stroke-width="18" stroke-linecap="round"/><circle cx="392" cy="168" r="15" fill="#3fe39a"/><circle cx="428" cy="200" r="15" fill="#ffc531"/><circle cx="356" cy="200" r="15" fill="#ff5d73"/><circle cx="392" cy="232" r="15" fill="#2fb8ff"/>') },
+  { name: 'لعبة الذكاء', tags: ['ذكاء', 'استراتيجية'], art: scene('#0e3b4a', '#3a1f6b', '<g stroke="#ffffff55" stroke-width="3"><path d="M220 80h90v32a20 20 0 1 0 0 36v32h-90z" fill="#27c07d"/><path d="M310 80h110v100h-38a20 20 0 1 0-36 0h-36v-32a20 20 0 1 1 0-36z" fill="#9b6cff"/><path d="M220 180h90v32a20 20 0 1 1 0 36v32h-90z" fill="#2fb8ff"/><path d="M310 180h36a20 20 0 1 1 36 0h38v100H310v-32a20 20 0 1 0 0-36z" fill="#ffc531"/></g>') },
+  { name: 'لعبة الأبطال', tags: ['مغامرات', 'استراتيجية'], art: scene('#4a1a4f', '#10342a', '<circle cx="320" cy="165" r="125" fill="#ffffff12"/><path d="M255 80h130v60a65 65 0 0 1-130 0z" fill="#ffc531"/><path d="M255 100h-35c0 40 15 60 45 62M385 100h35c0 40-15 60-45 62" fill="none" stroke="#ffc531" stroke-width="14"/><path d="M305 200h30v45h-30z" fill="#e0a800"/><path d="M265 245h110v32H265z" fill="#9b6cff"/><path d="M320 100l12 25 27 3-20 19 5 27-24-13-24 13 5-27-20-19 27-3z" fill="#fff"/>') },
+];
+let toastTimer;
+function soon(name) {
+  $('toast').textContent = `${name}: قريباً`;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2000);
+}
+let cat = CATS[0];
+const playable = (game, cls) => game.path ? `<a class="${cls}" href="${game.path}">▶ العب</a>` : null;
+$('grid').innerHTML = GAMES.map((game, i) => `<article class="card">
+  <div class="pic"><img src="card${i}.jpg" alt="">${game.path ? '' : '<em>قريباً</em>'}</div>
+  <div class="info"><h3>${game.name}</h3><div class="tags">${game.tags.map((t) => `<span>${t}</span>`).join('')}</div>
+  <div class="row"><span>${game.path ? 'جاهزة' : 'تحت التجهيز'}</span>${playable(game, 'go') || `<button type="button" class="go" data-soon="${game.name}">▶ العب</button>`}</div></div></article>`).join('');
+GAMES.forEach((game, i) => { if (game.image) $('grid').children[i].querySelector('img').src = game.image; });
+$('slides').innerHTML = GAMES.map((game) => `<figure class="slide">
+  <div class="frame">${game.image ? `<img src="${game.image}" alt="">` : game.art}</div>
+  <figcaption>${game.name} ${playable(game, 'btn green') || '<em>قريباً</em>'}</figcaption></figure>`).join('');
+let current = 0, turning;
+function slide(n) {
+  current = (n + GAMES.length) % GAMES.length;
+  [...$('slides').children].forEach((s, i) => s.classList.toggle('on', i === current));
+  [...$('dots').children].forEach((d, i) => d.setAttribute('aria-current', String(i === current)));
+}
+function autoplay() {
+  clearInterval(turning);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) turning = setInterval(() => slide(current + 1), 3500);
+}
+GAMES.forEach((game, i) => {
+  const dot = document.createElement('button');
+  dot.type = 'button'; dot.setAttribute('aria-label', game.name);
+  dot.onclick = () => { slide(i); autoplay(); };
+  $('dots').append(dot);
+});
+slide(0);
+autoplay();
+function filter() {
+  const q = $('q').value.trim();
+  let shown = 0;
+  [...$('grid').children].forEach((card, i) => {
+    const { name, tags } = GAMES[i];
+    card.hidden = !((cat === 'الكل' || tags.includes(cat)) && (name + tags.join(' ')).includes(q));
+    if (!card.hidden) shown++;
+  });
+  $('empty').hidden = shown > 0;
+}
+CATS.forEach((name) => {
+  const chip = document.createElement('button');
+  chip.type = 'button'; chip.className = 'chip'; chip.textContent = name;
+  chip.setAttribute('aria-pressed', String(name === cat));
+  chip.onclick = () => {
+    cat = name;
+    [...$('chips').children].forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+    filter();
+  };
+  $('chips').append(chip);
+});
+$('q').addEventListener('input', () => { filter(); $('games').scrollIntoView(); });
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href="#home"]');
+  if (link) { e.preventDefault(); scrollTo(0, 0); return; }
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.dataset.soon) soon(button.dataset.soon);
+  const go = button.dataset.go;
+  if (!go) return;
+  if (go === 'home') scrollTo(0, 0); else $(go).scrollIntoView();
+  document.querySelectorAll('nav button[data-go]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === go)));
+});
+</script>
+</body>
+</html>
