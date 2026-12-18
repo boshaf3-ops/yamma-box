@@ -75,7 +75,18 @@ h2{margin:0;font-size:4.6cqw;font-weight:900;color:var(--gold);text-shadow:0 .3c
 .card.focus img{filter:none}
 .card.p1{border-color:#2f8cff}
 .card .mark{position:absolute;top:0;left:0;font-size:1.1cqw;font-weight:1000;padding:0 .5em;background:#2f8cff;color:#fff;display:none}
-.card.p1 .mark{display:block}
+.card.p1 .mark.m1{display:block}
+.card.p1 img{filter:grayscale(1) brightness(.5)}
+.card .mark.m2{left:auto;right:0;background:#e8414f}
+/* لعب ثنائي: مؤشرين مع بعض */
+.card.focus2{border-color:#e8414f;transform:scale(1.14);box-shadow:0 0 0 .3cqw #e8414f,0 0 2.5cqw #e8414f;z-index:3}
+.card.focus2 img{filter:none}
+.card.focus.focus2{border-color:#fff;box-shadow:0 0 0 .3cqw #2f8cff,0 0 0 .6cqw #e8414f}
+.card.lk1 .mark.m1,.card.lk2 .mark.m2{display:block}
+.card.lk1 img,.card.lk2 img{filter:brightness(1.15)}
+.prev.locked .who::after{content:' ✔'}
+.prev.locked .plate{box-shadow:0 0 2cqw #6ff0b0;border-color:#6ff0b0}
+#duoHint{position:absolute;left:22cqw;right:22cqw;bottom:13cqh;margin:0;text-align:center;font-size:1.5cqw;font-weight:800;color:#ffd25a;direction:rtl}
 .go{position:absolute;bottom:3.5cqh;left:50%;transform:translateX(-50%);font-size:2.1cqw;z-index:3;white-space:nowrap}.go.focus{outline:.3cqw solid #fff}
 
 /* ---------- الساحات ---------- */

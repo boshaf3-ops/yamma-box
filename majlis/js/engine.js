@@ -4,6 +4,7 @@
 'use strict';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORLD = 1664, VIEW = 1280, STEP = 1 / 60;
+const COMBO_PAIRS = 2;
 const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pleft', 'pright'];
 
 /* ---------- الضربات العادية (الأزمنة من ملف Animation Bible) ---------- */
@@ -168,21 +169,22 @@ class Match {
     if (this.freeze > 0) return;
     if (inp.pcombo) { this.begin(f, 'combo', true); return; }
     if (inp.ptriangle) { this.begin(f, 'super', true); return; }
-    if (inp.pup) { const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: 0.18, dir }; }
-    const press = (b, move) => {
-      if (f.pairs && this.now - f.lastPair > 1.65) { f.pairs = 0; f.pending = null; }
-      if (b === 'x' || b === 'o') {
-        let done = false;
-        if (f.pending && f.pending.b !== b && this.now - f.pending.t <= 0.8) { f.pairs++; f.lastPair = this.now; f.pending = null; done = true; }
-        else f.pending = { b, t: this.now };
-        if (done && f.pairs >= 3) { f.pairs = 0; f.pending = null; this.begin(f, 'combo', true); return; }
-        if (done) this.emit('pair', { slot: f.slot, n: f.pairs });
+    // ✕ نط (مثل السهم فوق) | □ بوكس (مع تحت = بوكس قوي) | ○ رجل (مع تحت = رفسة أرضية) | △ سوبر
+    if (inp.pup || inp.pcross) { const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
+    const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
+    // الكومبو العادي: □ بعدها ○، مرتين ورا بعض
+    if (f.pairs && this.now - f.lastPair > 1.65) { f.pairs = 0; f.pending = null; }
+    if (inp.psquare) f.pending = this.now;
+    if (inp.pcircle && f.pending != null) {
+      const ok = this.now - f.pending <= 0.8; f.pending = null;
+      if (ok) {
+        f.pairs++; f.lastPair = this.now;
+        if (f.pairs >= COMBO_PAIRS) { f.pairs = 0; this.begin(f, 'combo', true); return; }
+        this.emit('pair', { slot: f.slot, n: f.pairs });
       }
-      if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; }
-    };
-    if (inp.pcross) press('x', 'light');
-    if (inp.pcircle) press('o', inp.down ? 'low' : 'kick');
-    if (inp.psquare) press('s', 'heavy');
+    }
+    if (inp.psquare) press(inp.down ? 'heavy' : 'light');
+    if (inp.pcircle) press(inp.down ? 'low' : 'kick');
   }
 
   /* ---------- الإصابات ---------- */
@@ -397,8 +399,8 @@ class Match {
       case 'hit': case 'blockstun': {
         f.stun -= dt; if (f.state === 'blockstun') f.guardT += dt; this.applyVx(f, dt, 10);
         if (f.state === 'blockstun' && inp.down) f.guard = true;
-        if (f.human && f.state === 'hit') { const b = inp.pcross ? 'light' : inp.pcircle ? (inp.down ? 'low' : 'kick') : inp.psquare ? 'heavy' : null; if (b) f.buffer = { name: b, t: 0.25 }; }
-        if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; if (f.buffer && f.buffer.name !== 'jump') { const b = f.buffer; f.buffer = null; this.begin(f, b.name); } }
+        if (f.human && f.state === 'hit') { const b = inp.pcross || inp.pup ? 'jump' : inp.pcircle ? (inp.down ? 'low' : 'kick') : inp.psquare ? (inp.down ? 'heavy' : 'light') : null; if (b) f.buffer = { name: b, t: 0.25, dir: (inp.right ? 1 : 0) - (inp.left ? 1 : 0) }; }
+        if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; if (f.buffer) { const b = f.buffer; f.buffer = null; if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name); } }
         break;
       }
       case 'fall': {
@@ -445,7 +447,7 @@ class Match {
     if (f.energy >= this.superCost && dist < sp.super.reach * 0.9 && this.rand() < D.superP) { inp.ptriangle = 1; return inp; }
     if (dist < sp.combo.reach && dist > (sp.combo.min || 230) && r < D.comboP) { inp.pcombo = 1; return inp; }
     if (dist < 185) {
-      if (r < D.aggr * 0.75) { const v = this.rand(); if (v < 0.4) inp.pcross = 1; else if (v < 0.62) inp.pcircle = 1; else if (v < 0.76) { inp.down = 1; inp.pcircle = 1; } else inp.psquare = 1; }
+      if (r < D.aggr * 0.75) { const v = this.rand(); if (v < 0.4) inp.psquare = 1; else if (v < 0.62) inp.pcircle = 1; else if (v < 0.76) { inp.down = 1; inp.pcircle = 1; } else { inp.down = 1; inp.psquare = 1; } }
       else if (r < 0.9) { st.plan = 'out'; st.hold = 0.25 + this.rand() * 0.3; }
       else { inp.up = 1; inp.pup = 1; if (this.rand() < 0.5) inp.right = 1; }
       return inp;

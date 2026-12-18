@@ -101,7 +101,7 @@
     const t = html.dataset.input === 'touch';
     $('#devLine').textContent = 'الجهاز: ' + NAMES[device] + (t ? ' — التحكم باللمس' : ' — التحكم بالكيبورد أو يد التحكم');
     $('#layoutBtn').textContent = t ? 'تعديل أماكن الأزرار' : 'معاينة أزرار الجوال';
-    $('#keysInfo').innerHTML = t ? '' : '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> حركة &nbsp; <kbd>J</kbd>✕ <kbd>K</kbd>○ <kbd>L</kbd>□ <kbd>I</kbd>△';
+    $('#keysInfo').innerHTML = t ? '' : '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> حركة &nbsp; <kbd>J</kbd>✕ نط <kbd>K</kbd>○ رجل <kbd>L</kbd>□ بوكس <kbd>I</kbd>△ سوبر';
   }
   $('#muteBtn').addEventListener('click', () => { A.unlock(); A.setMuted(!A.muted); A.play('select'); refresh(); });
   $$('#s-settings [data-vol] [data-d]').forEach(b => b.addEventListener('click', () => {

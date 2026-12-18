@@ -1,5 +1,5 @@
 /* الإدخال: لوحة المفاتيح + لمس متعدد + يد التحكم → نفس شكل الإدخال لكل مقاتل
-   ✕ لكمة خفيفة | ○ رفسة | □ لكمة قوية | △ سوبر
+   ✕ نط | □ بوكس | ○ رفسة | △ سوبر | □ ○ □ ○ الكومبو العادي
    لوحة المفاتيح: J أو Z = ✕ ، K أو X = ○ ، L أو A = □ ، I أو S = △ */
 (function () {
   const BTN = ['left', 'right', 'up', 'down', 'cross', 'circle', 'square', 'triangle'];
@@ -29,9 +29,31 @@
   addEventListener('blur', () => { keysDown.clear(); for (const k in touch) touch[k] = false; });
 
   /* لمس */
+  const DIRS = ['left', 'right', 'up', 'down'];
+  function bindDpad(root) {   // الأسهم بالسحب: الإصبع ينتقل من سهم لسهم بدون ما ينرفع
+    const keys = DIRS.map(k => root.querySelector(`button[data-k="${k}"]`)).filter(Boolean);
+    const now = new Map();   // لكل إصبع: السهم اللي عليه الحين
+    const far = (b, e) => { const r = b.getBoundingClientRect(); return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); };
+    const press = (id, b) => { now.set(id, b); touch[b.dataset.k] = true; edge[0][b.dataset.k] = true; b.classList.add('on'); };
+    const lift = id => { const b = now.get(id); if (!b) return; now.delete(id); if (![...now.values()].includes(b)) { touch[b.dataset.k] = false; b.classList.remove('on'); } };
+    keys.forEach(origin => {
+      origin.addEventListener('pointerdown', e => { e.preventDefault(); try { origin.setPointerCapture(e.pointerId); } catch (_) {} lift(e.pointerId); press(e.pointerId, origin); });
+      origin.addEventListener('pointermove', e => {
+        const cur = now.get(e.pointerId); if (!cur) return;
+        let best = cur, d = far(cur, e) * 0.85;   // هامش بسيط عشان ما يتذبذب بين سهمين
+        keys.forEach(b => { const x = far(b, e); if (b !== cur && x < d) { d = x; best = b; } });
+        if (best !== cur) { lift(e.pointerId); press(e.pointerId, best); }
+      });
+      const off = e => { e.preventDefault(); lift(e.pointerId); };
+      origin.addEventListener('pointerup', off); origin.addEventListener('pointercancel', off); origin.addEventListener('lostpointercapture', off);
+      origin.addEventListener('contextmenu', e => e.preventDefault());
+    });
+    addEventListener('blur', () => { [...now.keys()].forEach(lift); });
+  }
   function bindTouch(root) {
+    bindDpad(root);
     root.querySelectorAll('button[data-k]').forEach(b => {
-      const k = b.dataset.k;
+      const k = b.dataset.k; if (DIRS.includes(k)) return;
       const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} touch[k] = true; edge[0][k] = true; b.classList.add('on'); };
       const off = e => { e.preventDefault(); touch[k] = false; b.classList.remove('on'); };
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
@@ -76,7 +98,7 @@
     for (const i of pads) {
       const s = padState(i); if (!s) continue; const pv = padPrev[i] || {};
       const m = { left: 'left', right: 'right', up: 'up', down: 'down', cross: 'ok', circle: 'back', start: 'ok' };
-      for (const k in m) if (s[k] && !pv[k]) out.push(m[k]);
+      for (const k in m) if (s[k] && !pv[k]) out.push({ a: m[k], p: pads.indexOf(i) });   // p: ترتيب اليد (0 الأولى، 1 الثانية)
       padPrev[i] = s;
     }
     return out;

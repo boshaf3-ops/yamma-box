@@ -14,7 +14,7 @@
   const nm = (id, k) => CFG.names[id][k || 'ar'];
 
   /* ---------- الحالة ---------- */
-  const S = { screen: 'title', step: 'press', titleT0: 0, lockUntil: 0, mode: null, sel: { phase: 'p1', p1: 0, p2: 1, cur: 0 }, stage: 0, stageFocus: 0, match: null, vfx: [], paused: false, backdropStage: 'majlis',
+  const S = { screen: 'title', step: 'press', titleT0: 0, lockUntil: 0, mode: null, sel: { phase: 'p1', p1: 0, p2: 1, cur: 0, cur2: 1, lock: [false, false] }, stage: 0, stageFocus: 0, match: null, vfx: [], paused: false, backdropStage: 'majlis',
     arcade: null, diff: localStorage.getItem('majlis.diff') || CFG.difficulty || 'normal', helpFrom: 'menu', usedTouch: false, matchEndTimer: 0, resultShown: false, shownHits: [0, 0], lastDmg: 0, move: ['', ''] };
   let focusIdx = 0, focusList = [];
 
@@ -29,7 +29,7 @@
   function itemsOf(scr) {
     switch (scr) {
       case 'title': return S.step === 'menu' ? $$('#tMenu button') : S.step === 'mode' ? $$('#tMode button') : [];
-      case 'select': return [...$$('#charGrid .card'), $('#selGo')];
+      case 'select': return duo() ? [] : [...$$('#charGrid .card'), $('#selGo')];
       case 'stage': return $$('#stageGrid .sc');
       case 'result': return $$('#resMenu button');
       case 'pause': return $$('#pauseMenu button');
@@ -46,6 +46,7 @@
     focusIdx = Math.max(0, Math.min(focusIdx, focusList.length - 1)); applyFocus();
   }
   function applyFocus() {
+    if (duo()) { updateDuo(); return; }
     $$('.focus').forEach(e => e.classList.remove('focus'));
     const el = focusList[focusIdx]; if (el) el.classList.add('focus');
     if (S.screen === 'select' && focusIdx < TILES.length) { S.sel.cur = focusIdx; updateSelect(); }
@@ -71,8 +72,8 @@
     A.play('back');
     switch (S.screen) {
       case 'title': if (S.step === 'mode') titleStep('menu'); else if (S.step === 'menu') titleStep('press'); break;
-      case 'select': if (S.sel.phase === 'p2') { S.sel.phase = 'p1'; S.sel.cur = tileOf(S.sel.p1); setupSelect(); } else if (S.mode === 'vscpu' || S.mode === 'vs2p') { toMenu(); titleStep('mode'); } else toMenu(); break;
-      case 'stage': S.sel.phase = 'p2'; show('s-select'); setupSelect(); break;
+      case 'select': if (duo() && (S.sel.lock[0] || S.sel.lock[1])) { S.sel.lock = [false, false]; clearTimeout(S.duoT); updateDuo(); } else if (S.sel.phase === 'p2') { S.sel.phase = 'p1'; S.sel.cur = tileOf(S.sel.p1); setupSelect(); } else if (S.mode === 'vscpu' || S.mode === 'vs2p') { toMenu(); titleStep('mode'); } else toMenu(); break;
+      case 'stage': S.sel.phase = S.mode === 'vs2p' ? 'p1' : 'p2'; S.sel.lock = [false, false]; show('s-select'); setupSelect(); break;
       case 'help': if (S.helpFrom === 'pause') { show('s-pause'); } else toMenu(); break;
       case 'settings': if (S.helpFrom === 'pause') show('s-pause'); else toMenu(); break;
       case 'pause': resume(); break;
@@ -90,8 +91,8 @@
     endMatch(); A.music('title'); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
   }
   function openSelect(mode) {
-    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect(); A.music('select'); A.play('choose');
-    if (mode === 'vs2p' && isTouchDevice() && !I.connectedPads().length) toast('اللعب الثنائي يحتاج لوحة مفاتيح أو يدين تحكم');
+    const a = S.sel.p1 || 0, b = (a + 1) % IDS.length;
+    S.mode = mode; clearTimeout(S.duoT); S.sel = { phase: 'p1', p1: a, p2: b, cur: tileOf(a), cur2: tileOf(b), lock: [false, false] }; show('s-select'); setupSelect(); A.music('select'); A.play('choose');
   }
   $('#s-title').addEventListener('click', e => {
     if (S.step === 'press') { pressAny(); return; }
@@ -122,8 +123,8 @@
       const row = document.createElement('div'); row.className = 'grow';
       for (let k = 0; k < n; k++, i++) {
         const idx = i, id = TILES[i], c = document.createElement('div'); c.className = 'card' + (id === '?' ? ' rand' : ''); c.style.setProperty('--acc', id === '?' ? '#ffd25a' : COL[id]);
-        c.innerHTML = id === '?' ? '<em>؟</em><b>عشوائي</b>' : `<img src="img/chars/${id}_portrait.webp" alt=""><b>${nm(id)}</b><span class="mark m1">1P</span>`;
-        c.addEventListener('click', () => { A.unlock(); if (S.screen !== 'select') return; if (focusIdx === idx) confirmSelect(); else { focusIdx = idx; applyFocus(); A.play('move'); } });
+        c.innerHTML = (id === '?' ? '<em>؟</em><b>عشوائي</b>' : `<img src="img/chars/${id}_portrait.webp" alt=""><b>${nm(id)}</b>`) + '<span class="mark m1">1P</span><span class="mark m2">2P</span>';
+        c.addEventListener('click', () => { A.unlock(); if (S.screen !== 'select') return; if (duo()) { duoTap(idx); return; } if (focusIdx === idx) confirmSelect(); else { focusIdx = idx; applyFocus(); A.play('move'); } });
         row.appendChild(c);
       }
       g.appendChild(row);
@@ -134,6 +135,10 @@
     const hasDiff = (S.mode === 'arcade' || S.mode === 'vscpu'); let d = $('#diffBtn');
     if (!d) { d = document.createElement('button'); d.id = 'diffBtn'; d.className = 'sm'; $('#s-select').appendChild(d); d.addEventListener('click', () => { const o = ['easy', 'normal', 'hard']; S.diff = o[(o.indexOf(S.diff) + 1) % 3]; localStorage.setItem('majlis.diff', S.diff); updateDiff(); A.play('move'); }); }
     d.hidden = !hasDiff; updateDiff();
+    let h = $('#duoHint'); if (!h) { h = document.createElement('p'); h.id = 'duoHint'; $('#s-select').appendChild(h); }
+    h.hidden = S.mode !== 'vs2p';
+    if (S.mode === 'vs2p') { updateDuo(); return; }
+    $$('#prevL, #prevR').forEach(e => e.classList.remove('locked'));
     S.sel.cur = tileOf(S.sel.phase === 'p1' ? S.sel.p1 : S.sel.p2); refreshFocus(); focusIdx = S.sel.cur; applyFocus(); updateSelect();
   }
   function updateDiff() { const d = $('#diffBtn'); if (d) d.textContent = 'الصعوبة: ' + ({ easy: 'سهل', normal: 'عادي', hard: 'صعب' }[S.diff]); }
@@ -153,6 +158,7 @@
   }
   function updateSelect() {
     if (S.screen !== 'select') return;
+    if (S.mode === 'vs2p') { updateDuo(); return; }
     const p1 = S.sel.phase === 'p1', hover = TILES[S.sel.cur], l = $('#prevL'), r = $('#prevR');
     const t = ((hover === '?' ? 'عشوائي' : nm(hover)) + '  •  SELECT PLAYER  •  ').repeat(4), tk = $('#s-select .ticker span'); if (tk.textContent !== t + t) tk.textContent = t + t;
     R.clearPreviews();
@@ -166,15 +172,71 @@
   function confirmSelect() {
     A.play('select');
     const tile = TILES[S.sel.cur];
-    if (tile === '?') { let i = Math.floor(Math.random() * IDS.length); S.sel.cur = tileOf(i); focusIdx = S.sel.cur; applyFocus(); }
+    const taken = S.sel.phase === 'p2' ? S.sel.p1 : -1;
+    if (tile === '?') { let i = Math.floor(Math.random() * IDS.length); if (i === taken) i = (i + 1) % IDS.length; S.sel.cur = tileOf(i); focusIdx = S.sel.cur; applyFocus(); }
     const fi = IDS.indexOf(TILES[S.sel.cur]);
     if (S.sel.phase === 'p1') {
       S.sel.p1 = fi;
       if (!needsP2()) { startArcade(); return; }
       S.sel.phase = 'p2'; S.sel.p2 = (fi + 1) % IDS.length; S.sel.cur = tileOf(S.sel.p2); focusIdx = S.sel.cur; applyFocus(); updateSelect();
-    } else { S.sel.p2 = fi; openStages(); }
+    } else { if (fi === S.sel.p1) { A.play('noenergy'); toast('هذا المقاتل مأخوذ، اختر غيره'); return; } S.sel.p2 = fi; openStages(); }
   }
-  $('#selGo').addEventListener('click', () => { A.unlock(); confirmSelect(); });
+  $('#selGo').addEventListener('click', () => { A.unlock(); if (duo()) { if (!S.sel.lock[0]) duoLock(0); else if (!S.sel.lock[1]) duoLock(1); return; } confirmSelect(); });
+
+  /* ---------- لعب ثنائي: اللاعبين يختارون بنفس اللحظة وبدون تكرار ---------- */
+  function duo() { return S.screen === 'select' && S.mode === 'vs2p'; }
+  const curKey = p => p ? 'cur2' : 'cur';
+  function updateDuo() {
+    if (!duo()) return;
+    const lk = S.sel.lock, cur = [S.sel.cur, S.sel.cur2];
+    const tk = $('#s-select .ticker span'), t = 'لاعب ضد لاعب  •  SELECT PLAYER  •  '.repeat(4); if (tk.textContent !== t + t) tk.textContent = t + t;
+    R.clearPreviews();
+    ['#prevL', '#prevR'].forEach((sel, p) => { const el = $(sel); el.style.visibility = 'visible'; fillPrev(el, TILES[cur[p]], 'P' + (p + 1), p ? '#e8414f' : '#2f8cff'); el.classList.toggle('locked', lk[p]); });
+    $('#selTitle').textContent = lk[0] && lk[1] ? 'جاهزين!' : 'كل لاعب يختار مقاتله';
+    $('#charGrid').classList.remove('second');
+    $$('#charGrid .card').forEach((c, i) => {
+      c.classList.remove('p1'); c.classList.toggle('focus', i === cur[0]); c.classList.toggle('focus2', i === cur[1]);
+      c.classList.toggle('lk1', lk[0] && i === cur[0]); c.classList.toggle('lk2', lk[1] && i === cur[1]);
+    });
+    $('#selGo').textContent = !lk[0] ? 'تثبيت اللاعب 1 ◀' : !lk[1] ? 'تثبيت اللاعب 2 ◀' : 'جاهزين';
+    const n = I.connectedPads().length, h = $('#duoHint');
+    if (h) h.textContent = n >= 2 ? '🎮 يد اللاعب 1 ✔   🎮 يد اللاعب 2 ✔' : n === 1 ? '🎮 يد وحدة متصلة — اضغط أي زر باليد الثانية' : isTouchDevice() ? '🎮 وصّلوا يدين التحكم واضغطوا أي زر فيهم' : 'لاعب 1: WASD و F — لاعب 2: الأسهم و J — أو وصّلوا يدين تحكم';
+  }
+  function duoLock(p) {
+    if (S.sel.lock[p]) return;
+    const other = p ? 0 : 1, taken = S.sel.lock[other] ? TILES[S.sel[curKey(other)]] : null;
+    let id = TILES[S.sel[curKey(p)]];
+    if (id === '?') { const pool = IDS.filter(x => x !== taken); id = pool[Math.floor(Math.random() * pool.length)]; S.sel[curKey(p)] = TILES.indexOf(id); }
+    if (id === taken) { A.play('noenergy'); toast('هذا المقاتل أخذه اللاعب ' + (other + 1) + '، اختر غيره'); return; }
+    S.sel.lock[p] = true; S.sel[p ? 'p2' : 'p1'] = IDS.indexOf(id); A.play('select'); updateDuo();
+    if (S.sel.lock[0] && S.sel.lock[1]) { clearTimeout(S.duoT); S.duoT = setTimeout(() => { if (duo() && S.sel.lock[0] && S.sel.lock[1]) openStages(); }, 800); }
+  }
+  function duoTap(idx) {   // لمس أو ماوس: للاعب اللي ما ثبّت بعد (الأول ثم الثاني)
+    const p = S.sel.lock[0] ? 1 : 0; if (S.sel.lock[p]) return;
+    if (S.sel[curKey(p)] === idx) duoLock(p); else { S.sel[curKey(p)] = idx; A.play('move'); updateDuo(); }
+  }
+  function duoStep(i, dir) {
+    if (dir === 'left' || dir === 'right') return (i + (dir === 'right' ? 1 : -1) + TILES.length) % TILES.length;
+    const q = $$('#charGrid .card').map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; });
+    let best = i, bd = 1e9;
+    q.forEach((c, k) => { const dy = c.y - q[i].y; if (dir === 'up' ? dy > -c.h / 2 : dy < c.h / 2) return; const d = Math.abs(dy) + Math.abs(c.x - q[i].x) * 2.2; if (d < bd) { bd = d; best = k; } });
+    return best;
+  }
+  function duoAct(p, a) {
+    if (a === 'back') {
+      if (S.sel.lock[p]) { S.sel.lock[p] = false; clearTimeout(S.duoT); A.play('back'); updateDuo(); } else if (!S.sel.lock[0] && !S.sel.lock[1]) goBack();
+      return;
+    }
+    if (S.sel.lock[p]) return;
+    if (a === 'ok') { duoLock(p); return; }
+    S.sel[curKey(p)] = duoStep(S.sel[curKey(p)], a); A.play('move'); updateDuo();
+  }
+  // أي لاعب تتحكم فيه هاليد؟ مع يد وحدة تختار للأول ثم للثاني
+  function padOwner(p, a) {
+    if (I.connectedPads().length >= 2) return Math.min(p, 1);
+    if (a === 'back') return S.sel.lock[1] ? 1 : 0;
+    return S.sel.lock[0] ? 1 : 0;
+  }
 
   /* ---------- اختيار الساحة ---------- */
   function openStages() {
@@ -186,7 +248,8 @@
     const r = document.createElement('div'); r.className = 'sc rnd'; r.innerHTML = '🎲<b>عشوائي</b>'; r.addEventListener('click', () => { A.unlock(); if (focusIdx === D.stages.length) chooseStage(-1); else { focusIdx = D.stages.length; applyFocus(); } }); g.appendChild(r);
     S.stageFocus = S.stage; show('s-stage'); S.stageFocus = S.stage; refreshFocus();
   }
-  function chooseStage(i) { A.play('select'); S.stage = i < 0 ? Math.floor(Math.random() * D.stages.length) : i; startMatch(); }
+  function chooseStage(i) {   // أي يد تختار الساحة
+    A.play('select'); S.stage = i < 0 ? Math.floor(Math.random() * D.stages.length) : i; startMatch(); }
 
   /* ---------- أركيد ---------- */
   function startArcade() {
@@ -308,7 +371,7 @@
       $('#hp' + n).style.width = Math.max(0, f.hp) + '%'; $('#hpghost' + n).style.width = Math.max(0, f.hp) + '%';
       const en = $('#en' + n); en.style.width = f.energy + '%'; en.parentElement.classList.toggle('full', f.energy >= CFG.superCost);
       const sp = $('#pips' + n).children; for (let k = 0; k < sp.length; k++) sp[k].classList.toggle('on', k < m.score[i]);
-      const cm = $('#cm' + n).children; for (let k = 0; k < 3; k++) cm[k].classList.toggle('on', f.pairs > k && m.now - f.lastPair < 1.65);
+      const cm = $('#cm' + n).children; for (let k = 0; k < cm.length; k++) cm[k].classList.toggle('on', f.pairs > k && m.now - f.lastPair < 1.65);
     });
     const t = Math.ceil(m.time); const te = $('#timer'); if (te.textContent != t) te.textContent = t; te.classList.toggle('low', t <= 10 && m.phase === 'fight');
   }
@@ -352,32 +415,33 @@
     const k = I.KEYMAP;
     $('#helpBody').innerHTML = `
     <section><h3>الأزرار الأربعة</h3><table>
-      <tr><td>✕ لكمة خفيفة</td><td>سريعة — تبني الطاقة</td></tr>
-      <tr><td>○ رفسة</td><td>مدى أطول. مع ▼ = رفسة أرضية</td></tr>
-      <tr><td>□ لكمة قوية</td><td>أبطأ لكن أقوى وتدفع الخصم</td></tr>
+      <tr><td>✕ نط</td><td>مع ◀ ▶ ينط بالاتجاه</td></tr>
+      <tr><td>□ بوكس</td><td>سريع — يبني الطاقة. مع ▼ = بوكس قوي</td></tr>
+      <tr><td>○ ضربة رجل</td><td>مدى أطول. مع ▼ = رفسة أرضية</td></tr>
       <tr><td>△ سوبر</td><td>تحتاج طاقة 75% (تستهلكها)</td></tr>
-      <tr><td>✕ + ○ ثلاث مرات</td><td><b>الكومبو</b> (3 معينات تحت الطاقة)</td></tr>
+      <tr><td>□ ○ □ ○</td><td><b>الكومبو العادي</b> (مربع بعدها دائرة، مرتين)</td></tr>
       <tr><td>الطيحة</td><td>5 ضربات متتالية أو آخر إصابة بالكومبو والسوبر</td></tr></table></section>
     <section><h3>الحركة</h3><table>
       <tr><td>◀ ▶</td><td>مشي. <b>نقرتين للأمام = ركض</b>، نقرتين للخلف = نطّة ورا</td></tr>
-      <tr><td>▲</td><td>قفز (مع ◀ ▶ بالاتجاه). ✕ أو ○ بالهواء = ضربة جوية</td></tr>
+      <tr><td>▲ أو ✕</td><td>قفز. □ أو ○ بالهواء = ضربة جوية</td></tr>
       <tr><td>▼</td><td>انحناء ودفاع (الضرر يصير الربع)</td></tr>
       <tr><td>◀ للخلف</td><td>وهو يهاجمك = دفاع واقف</td></tr>
       <tr><td>انتبه</td><td>البرق الأرضي: اقفز. الشهاب: تحرّك من مكانك. <b>لهيب خالدن: اقفز أو نزّل راسك ▼</b></td></tr></table></section>
     ${isTouchDevice() ? `<section><h3>اللعب باللمس</h3><table>
-      <tr><td>يسار الشاشة</td><td>الأسهم ◀ ▲ ▶ ▼</td></tr>
+      <tr><td>يسار الشاشة</td><td>الأسهم ◀ ▲ ▶ ▼ — اسحب إصبعك بينها بدون ما ترفعه</td></tr>
       <tr><td>يمين الشاشة</td><td>✕ ○ □ △</td></tr>
       <tr><td>أماكن الأزرار</td><td>من <b>الإعدادات</b> ← تعديل أماكن الأزرار</td></tr></table></section>` : `
     <section><h3>لوحة المفاتيح — لاعب واحد</h3><table>
       <tr><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></td><td>الحركة</td></tr>
-      <tr><td><kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td><td>الضربات</td></tr>
-      <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>A</kbd> <kbd>S</kbd></td><td>نفس الضربات بالترتيب</td></tr>
+      <tr><td><kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td><td>نط، ضربة رجل، بوكس، سوبر</td></tr>
+      <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>A</kbd> <kbd>S</kbd></td><td>نفس الأزرار بالترتيب</td></tr>
       <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>إيقاف مؤقت</td></tr>
       <tr><td><kbd>R</kbd></td><td>إعادة المواقع (في التدريب)</td></tr></table></section>
     <section><h3>لاعبان على جهاز واحد</h3><table>
       <tr><td>اللاعب 1</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حركة • <kbd>F</kbd> ✕ <kbd>G</kbd> ○ <kbd>H</kbd> □ <kbd>T</kbd> △</td></tr>
       <tr><td>اللاعب 2</td><td>الأسهم حركة • <kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td></tr>
       <tr><td>يد التحكم</td><td>اليد الأولى = لاعب 1 والثانية = لاعب 2 (✕ ○ □ △ و D-pad أو العصا)</td></tr>
+      <tr><td>اختيار المقاتلين</td><td>كل لاعب يختار بيده بنفس الوقت، و✕ يثبّت و○ يلغي. ما يتكرر المقاتل</td></tr>
       <tr><td>الجوال</td><td>أزرار اللمس على الشاشة: يسار الاتجاهات، يمين ✕ ○ □ △</td></tr></table></section>`}`;
   }
 
@@ -393,13 +457,15 @@
   addEventListener('touchstart', () => { if (!S.usedTouch) { S.usedTouch = true; updateTouch(); } }, { passive: true });
   function isTouchDevice() { return S.usedTouch || SET.isTouch(); }
   function updateTouch() {
-    const on = S.screen === 'fight' && isTouchDevice() && !S.paused; $('#touch').hidden = !on; if (on) SET.applyLayout();
+    const on = S.screen === 'fight' && isTouchDevice() && !S.paused && I.connectedPads().length < (S.mode === 'vs2p' ? 2 : 1); $('#touch').hidden = !on; if (on) SET.applyLayout();
     SET.setTouch(isTouchDevice());
     $('#pressAny').textContent = isTouchDevice() ? 'المس الشاشة للبدء' : 'اضغط أي زر للبدء';
     const portrait = innerHeight > innerWidth && isTouchDevice() && !S.rotDismiss; $('#rotate').hidden = !portrait;
   }
   $('#rotateX').addEventListener('click', () => { S.rotDismiss = true; updateTouch(); });
   addEventListener('resize', updateTouch);
+  addEventListener('gamepadconnected', () => { toast(`🎮 تم توصيل يد التحكم ${I.connectedPads().length}`); updateTouch(); updateDuo(); });
+  addEventListener('gamepaddisconnected', () => { toast('🎮 انفصلت يد التحكم'); updateTouch(); updateDuo(); });
   $('#touch').addEventListener('contextmenu', e => e.preventDefault());
 
   /* ---------- لوحة المفاتيح للقوائم ---------- */
@@ -415,6 +481,12 @@
     }
     if (S.vsOn) { if (e.code === 'Enter' || e.code === 'Space') { clearTimeout(S.vsT); beginFight(); } return; }
     if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) return;
+    if (duo()) {
+      const d = { KeyA: [0, 'left'], KeyD: [0, 'right'], KeyW: [0, 'up'], KeyS: [0, 'down'], KeyF: [0, 'ok'], Space: [0, 'ok'], KeyG: [0, 'back'],
+        ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'], ArrowUp: [1, 'up'], ArrowDown: [1, 'down'], KeyJ: [1, 'ok'], Enter: [1, 'ok'], KeyK: [1, 'back'] }[e.code];
+      if (d) { e.preventDefault(); if (!(e.repeat && d[1] === 'ok')) duoAct(d[0], d[1]); } else if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); goBack(); }
+      return;
+    }
     const m = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', Space: 'ok', KeyZ: 'ok', KeyJ: 'ok', KeyF: 'ok', Escape: 'back', Backspace: 'back', KeyX: 'back', KeyK: 'back' }[e.code];
     if (!m) return; e.preventDefault(); menuAction(m);
   });
@@ -433,8 +505,9 @@
     const m = S.match;
     // يد التحكم في القوائم
     if (S.screen === 'title' && S.step === 'press') { if (I.anyPadButton()) { I.menuPad(); pressAny(); } }
-    else if (S.screen !== 'fight') { for (const a of I.menuPad()) { if (S.vsOn) { clearTimeout(S.vsT); beginFight(); break; } menuAction(a); } }
-    else if (I.anyPadStart() && !S.padStartHeld) { S.padStartHeld = true; pause(); } if (!I.anyPadStart()) S.padStartHeld = false;
+    else if (S.screen !== 'fight') { for (const { a, p } of I.menuPad()) { if (S.vsOn) { clearTimeout(S.vsT); beginFight(); break; } if (duo()) duoAct(padOwner(p, a), a); else menuAction(a); } }
+    else { I.menuPad(); if (I.anyPadStart() && !S.padStartHeld) { S.padStartHeld = true; pause(); } }   // نتابع اليد وقت القتال عشان ضغطة الإيقاف ما تنحسب مرتين
+    if (!I.anyPadStart()) S.padStartHeld = false;
 
     if (m && S.screen === 'fight' && !S.paused) {
       acc += dt;
