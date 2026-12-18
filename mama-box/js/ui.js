@@ -75,21 +75,25 @@ function updateHUD() {
 /* ---------- اللمس ---------- */
 function setupTouch() {
   const host = $('touch'); host.innerHTML = ''; const count = players.length;
+  const ICON = { ult: '<svg viewBox="0 0 24 24"><path d="M12 3.5 21 19.5H3z"/></svg>', jump: '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>', attack: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="1"/></svg>', roll: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>' };
   for (let i = 0; i < count; i++) {
     const pad = document.createElement('div'); pad.className = 'pad ' + (count === 1 ? 'one' : i === 0 ? 'p1' : 'p2');
-    pad.innerHTML = '<div class="joy" aria-label="عصا الحركة"><div class="knob"></div></div><div class="moves"><button class="act attack" data-m="attack" aria-label="هجوم">✊</button><button class="act jump" data-m="jump" aria-label="قفز">↑</button><button class="act roll" data-m="roll" aria-label="مراوغة">↪</button><button class="act special" data-m="special" aria-label="قوة">⚡</button><button class="act ult" data-m="ult" data-slot="' + i + '" aria-label="نبضة النجوم">⭐</button></div>';
+    const btn = (m, name, label) => '<button class="act ' + m + '" data-m="' + (m === 'attack' ? 'attack' : m === 'ult' ? 'ult' : m) + '"' + (m === 'ult' ? ' data-slot="' + i + '"' : '') + ' aria-label="' + label + '">' + ICON[m] + '</button>';
+    pad.innerHTML = '<div class="dpad" aria-label="الحركة"><i class="u">▲</i><i class="d">▼</i><i class="l">◀</i><i class="r">▶</i></div><div class="moves">' + btn('ult', '', 'الضربة الخارقة') + btn('attack', '', 'ضرب') + btn('roll', '', 'تدحرج') + btn('jump', '', 'قفز') + '</div>';
     host.append(pad);
-    const joy = pad.querySelector('.joy'), knob = joy.querySelector('.knob'), t = touchData[i]; let pointer = null;
+    const dp = pad.querySelector('.dpad'), t = touchData[i]; let pointer = null;
+    const arrows = { u: dp.querySelector('.u'), d: dp.querySelector('.d'), l: dp.querySelector('.l'), r: dp.querySelector('.r') };
+    const show = () => { arrows.u.classList.toggle('on', t.y < 0); arrows.d.classList.toggle('on', t.y > 0); arrows.l.classList.toggle('on', t.x < 0); arrows.r.classList.toggle('on', t.x > 0); };
     const move = (e) => {
       if (pointer !== e.pointerId) return;
-      const r = joy.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / (r.width * 0.36), dy = (e.clientY - r.top - r.height / 2) / (r.height * 0.36), l = Math.max(1, Math.hypot(dx, dy));
-      t.x = dx / l; t.y = dy / l; knob.style.transform = `translate(calc(-50% + ${t.x * r.width * 0.28}px),calc(-50% + ${t.y * r.height * 0.28}px))`;
+      const r = dp.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2), th = 0.3;
+      t.x = Math.abs(dx) > th ? Math.sign(dx) : 0; t.y = Math.abs(dy) > th ? Math.sign(dy) : 0; show();
     };
-    joy.addEventListener('pointerdown', (e) => { e.preventDefault(); pointer = e.pointerId; joy.setPointerCapture(pointer); move(e); });
-    joy.addEventListener('pointermove', move);
-    const up = (e) => { if (pointer !== e.pointerId) return; pointer = null; t.x = t.y = 0; knob.style.transform = 'translate(-50%,-50%)'; };
-    joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
-    pad.querySelectorAll('.act').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase === 'play') t.pressed.add(b.dataset.m); }));
+    dp.addEventListener('pointerdown', (e) => { e.preventDefault(); pointer = e.pointerId; try { dp.setPointerCapture(pointer); } catch (_) {} move(e); });
+    dp.addEventListener('pointermove', move);
+    const up = (e) => { if (pointer !== e.pointerId) return; pointer = null; t.x = t.y = 0; show(); };
+    dp.addEventListener('pointerup', up); dp.addEventListener('pointercancel', up);
+    pad.querySelectorAll('.act').forEach((b) => { b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase === 'play') t.pressed.add(b.dataset.m); }); b.addEventListener('contextmenu', (e) => e.preventDefault()); });
   }
 }
 
