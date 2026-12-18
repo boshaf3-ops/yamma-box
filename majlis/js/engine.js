@@ -441,8 +441,8 @@ class Match {
 
     // مراحل الجولة
     if (this.phase === 'intro') {
-      if (this.phaseT > 0.9 && this.announced < 1) { this.announced = 1; this.emit('ready'); }
-      if (this.phaseT > 1.9) { this.phase = 'fight'; this.phaseT = 0; this.emit('fight'); }
+      if (this.phaseT > 1.45 && this.announced < 1) { this.announced = 1; this.emit('ready'); }
+      if (this.phaseT > 2.45) { this.phase = 'fight'; this.phaseT = 0; this.emit('fight'); }
       this.f.forEach(x => { x.animT += dt; });
       return this.afterStep(dt);
     }

@@ -1,10 +1,30 @@
-/* مؤثرات صوتية مولَّدة بالكود (WebAudio) — أصلية ولا تحتاج ملفات */
+/* الصوت (WebAudio): أصوات مسجّلة من js/sfx.js للضربات والمعلّق، والباقي مولَّد بالكود */
 (function () {
   let ctx = null, master = null, muted = localStorage.getItem('majlis.mute') === '1', noiseBuf = null, bus = null;
   const vol = { master: 8, hits: 10, ui: 10 };                       // من 0 إلى 10
   try { Object.assign(vol, JSON.parse(localStorage.getItem('majlis.vol') || '{}')); } catch (e) {}
   const buses = {};
   const HITS = ['swing', 'whiff', 'light', 'heavy', 'block', 'beam', 'big', 'zap', 'super', 'jump', 'land', 'thud'];
+  // قوة كل صوت مسجّل؛ الضربات تتغير نبرتها شوي كل مرة عشان ما تتكرر بنفس الشكل
+  const SFX = window.MAJLIS_SFX || {}, clips = {};
+  const GAIN = { light: 0.6, heavy: 0.85, big: 1, block: 0.55, thud: 0.85 };
+  const HIT_SAMPLES = Object.keys(GAIN);
+  let lastCombo = 0;
+  function load() {
+    for (const n in SFX) SFX[n].forEach((b64, i) => {
+      const raw = atob(b64), bytes = new Uint8Array(raw.length); for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
+      const p = ctx.decodeAudioData(bytes.buffer, buf => { (clips[n] = clips[n] || [])[i] = buf; }, () => {});
+      if (p && p.catch) p.catch(() => {});
+    });
+  }
+  function sample(n) {
+    const list = (clips[n] || []).filter(Boolean); if (!list.length) return false;
+    if (muted) return true;
+    if (n === 'combo_v') { if (ctx.currentTime - lastCombo < 5) return true; lastCombo = ctx.currentTime; }   // ما يكررها كل شوي
+    const s = ctx.createBufferSource(), g = ctx.createGain(), hit = HIT_SAMPLES.includes(n);
+    s.buffer = list[Math.floor(Math.random() * list.length)]; if (hit) s.playbackRate.value = 0.94 + Math.random() * 0.12;
+    g.gain.value = hit ? GAIN[n] : 0.9; s.connect(g); g.connect(bus); s.start(); return true;
+  }
   function levels() {
     if (!master) return;
     master.gain.value = muted ? 0 : 0.7 * vol.master / 8;
@@ -16,6 +36,7 @@
     ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination);
     for (const k of ['hits', 'ui']) { buses[k] = ctx.createGain(); buses[k].connect(master); }
     bus = buses.ui; levels();
+    load();
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return ctx;
   }
@@ -51,6 +72,7 @@
     thud() { tone(90, 0.22, 'sine', 0.6, 0.4); noise(0.18, 0.3, 300, 1); },
     ko() { tone(420, 0.7, 'sawtooth', 0.22, 0.25); tone(210, 0.9, 'square', 0.15, 0.3, 0.1); },
     ready() { tone(440, 0.14, 'square', 0.15); },
+    vs() { tone(440, 0.14, 'square', 0.15); },
     fight() { tone(660, 0.12, 'square', 0.18); tone(880, 0.25, 'square', 0.18, 1, 0.1); tone(1320, 0.25, 'triangle', 0.14, 1, 0.1); },
     win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'square', 0.13, 1, i * 0.12)); },
     pair() { tone(880, 0.05, 'triangle', 0.1); },
@@ -58,7 +80,7 @@
   };
   window.MajlisAudio = {
     unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); },
-    play(n) { try { if (init()) bus = HITS.includes(n) ? buses.hits : buses.ui; S[n] && S[n](); } catch (e) {} },
+    play(n) { try { if (init()) bus = HITS.includes(n) ? buses.hits : buses.ui; if (!(init() && sample(n))) S[n] && S[n](); } catch (e) {} },
     volume(k) { return vol[k]; },
     setVolume(k, v) { vol[k] = Math.max(0, Math.min(10, Math.round(v))); localStorage.setItem('majlis.vol', JSON.stringify(vol)); levels(); },
     get muted() { return muted; },

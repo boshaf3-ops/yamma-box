@@ -90,7 +90,7 @@
     endMatch(); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
   }
   function openSelect(mode) {
-    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect();
+    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect(); A.play('choose');
     if (mode === 'vs2p' && isTouchDevice() && !I.connectedPads().length) toast('اللعب الثنائي يحتاج لوحة مفاتيح أو يدين تحكم');
   }
   $('#s-title').addEventListener('click', e => {
@@ -209,7 +209,7 @@
     $('#vsStage').textContent = D.stages[stage].ar; $('#vsRound').textContent = mode === 'arcade' ? `الأركيد — المعركة ${S.arcade.idx + 1} من ${S.arcade.opp.length}` : mode === 'training' ? 'وضع التدريب' : mode === 'vs2p' ? 'لاعب ضد لاعب' : 'قتال ضد الكمبيوتر';
     clearTimeout(S.vsT); S.vsOn = true;
     S.vsT = setTimeout(beginFight, mode === 'training' ? 900 : 2300);
-    A.play('ready');
+    A.play('vs');
   }
   $('#s-vs').addEventListener('click', () => { if (S.vsOn) { clearTimeout(S.vsT); beginFight(); } });
   function beginFight() {
@@ -241,7 +241,7 @@
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
       switch (e.type) {
-        case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); break; }
+        case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
         case 'swing': A.play(e.name === 'combo' ? 'beam' : 'swing'); break;
@@ -252,14 +252,14 @@
         }
         case 'block': R.spark(S.vfx, m.f[e.slot].x, floor - 110 * sc, 'blockspark'); A.play('block'); break;
         case 'super': { const id = m.f[e.slot].id; superBanner('سوبر • ' + nm(id), COL[id]); A.play('super'); break; }
-        case 'combo': { const id = m.f[e.slot].id; superBanner('كومبو!', COL[id]); A.play('zap'); break; }
+        case 'combo': { const id = m.f[e.slot].id; superBanner('كومبو!', COL[id]); A.play('zap'); A.play('combo_v'); break; }
         case 'pair': A.play('pair'); break;
         case 'noenergy': A.play('noenergy'); toast('الطاقة أقل من 75%'); break;
         case 'hits': { const el = $('#hits' + (e.slot + 1)); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300); break; }
         case 'jump': case 'dash': A.play('jump'); break; case 'meteor': A.play('zap'); break; case 'land': A.play('land'); break; case 'thud': A.play('thud'); break;
-        case 'ko': banner(e.time ? 'انتهى الوقت' : 'KO!', true); A.play('ko'); break;
-        case 'draw': banner('تعادل!', true); break;
-        case 'roundwin': { const id = m.f[e.slot].id; banner(`${nm(id)}<small>${e.perfect ? 'فوز مثالي!' : 'يفوز بالجولة'}</small>`, true); A.play('win'); break; }
+        case 'ko': banner(e.time ? 'انتهى الوقت' : 'KO!', true); A.play('ko'); if (e.time) A.play('time'); break;
+        case 'draw': banner('تعادل!', true); A.play('tie'); break;
+        case 'roundwin': { const id = m.f[e.slot].id; banner(`${nm(id)}<small>${e.perfect ? 'فوز مثالي!' : 'يفوز بالجولة'}</small>`, true); A.play('win'); if (e.perfect) A.play('flawless'); break; }
         case 'matchend': S.matchEndTimer = 1.2; break;
       }
     }
@@ -294,6 +294,7 @@
   function showResult() {
     const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id;
     const win = w === 0 || m.slots[1].human; const names = nm(id);
+    A.play(S.mode === 'vs2p' ? 'winner' : w === 0 ? 'you_win' : 'you_lose');
     $('#resTag').textContent = S.mode === 'vs2p' ? (w === 0 ? 'اللاعب 1 يفوز' : 'اللاعب 2 يفوز') : (w === 0 ? 'فوز!' : 'خسرت هذي الجولة');
     $('#resName').textContent = names; $('#resName').style.color = COL[id]; $('#resSub').textContent = `الجولات ${m.score[0]} - ${m.score[1]}`;
     const menu = $('#resMenu'); menu.innerHTML = ''; const add = (t, act) => { const b = document.createElement('button'); b.className = 'sm'; b.style.fontSize = '2.3cqw'; b.textContent = t; b.dataset.act = act; menu.appendChild(b); };
