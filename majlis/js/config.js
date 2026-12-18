@@ -16,7 +16,7 @@ window.MAJLIS_CONFIG = {
     alba:  { ar: 'أحمد ألبا', en: 'Ahmed ALBA' },
     ai:    { ar: 'فهد',       en: 'Fahad'      },
     rose:  { ar: 'جوجو',      en: 'Jojo'       },
-    feast: { ar: 'خالدا',     en: 'Khalda'     }
+    feast: { ar: 'خالدن',     en: 'Khalden'    }
   },
 
   // وصف الكومبو والسوبر يظهر في شاشة الاختيار
