@@ -110,3 +110,6 @@ tests/            اختبار المحرك (deno run --allow-read tests/test_en
 أصوات اللاعبين (ضربة وتألّم) من OpenGameArt برخصة CC0: wolfwoot، HaelDB، cicifyre.
 
 صوت خالدن الغليظ: صرخات HaelDB منزّلة النبرة مع زئير من «80 CC0 RPG SFX» (rubberduck، CC0).
+
+## الموسيقى (مجلد music)
+من OpenGameArt: «Oriental Music C64 Style» (skrjablin، CC0)، «Arabic / Eastern Electronic Synth» (agent178، CC0)، «The Quest for The Golden Cat Idol» (Spring Spring، CC-BY 4.0)، «Rabat Robot» (joeBaxterWebb، CC-BY 4.0). تغيّرت قوة الصوت وصيغة الملفات.

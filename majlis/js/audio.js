@@ -1,7 +1,7 @@
 /* الصوت (WebAudio): كل الأصوات مسجّلة من مكتبات خارجية في js/sfx.js، ما فيه أي صوت مولّد بالكود */
 (function () {
   let ctx = null, master = null, muted = localStorage.getItem('majlis.mute') === '1', bus = null, lastCombo = 0;
-  const vol = { master: 8, hits: 10, ui: 10 };                       // من 0 إلى 10
+  const vol = { master: 8, music: 6, hits: 10, ui: 10 };                       // من 0 إلى 10
   try { Object.assign(vol, JSON.parse(localStorage.getItem('majlis.vol') || '{}')); } catch (e) {}
   const buses = {}, SFX = window.MAJLIS_SFX || {}, clips = {};
   // أصوات القتال (تتبع «صوت الضربات» في الإعدادات) وقوة كل واحد
@@ -42,9 +42,24 @@
     }
     s.start();
   }
+  // الموسيقى: مشغّل واحد، مقطوعة وحدة بالمرة وتتكرر (ملفات music/*.m4a)
+  let player = null, musicName = '', musicGain = null;
+  function startMusic() {
+    if (!player || !musicName || document.hidden) return;
+    const p = player.play(); if (p && p.catch) p.catch(() => {});   // المتصفح يمنعها قبل أول لمسة، وتشتغل معها
+  }
+  function music(name) {
+    if (!init()) return;
+    if (!name) { musicName = ''; if (player) player.pause(); return; }
+    if (!player) { player = new Audio(); player.loop = true; player.preload = 'auto'; try { ctx.createMediaElementSource(player).connect(musicGain); } catch (e) {} }
+    if (name !== musicName) { musicName = name; player.src = 'music/' + name + '.m4a'; }
+    startMusic();
+  }
+  document.addEventListener('visibilitychange', () => { if (!player) return; if (document.hidden) player.pause(); else startMusic(); });
   function levels() {
     if (!master) return;
     master.gain.value = muted ? 0 : 0.7 * vol.master / 8;
+    musicGain.gain.value = vol.music / 10 * 0.55;   // أهدأ من الضربات والمعلّق
     buses.hits.gain.value = vol.hits / 10; buses.ui.gain.value = vol.ui / 10;
   }
   function init() {
@@ -52,11 +67,15 @@
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination);
     for (const k of ['hits', 'ui']) { buses[k] = ctx.createGain(); buses[k].connect(master); }
+    musicGain = ctx.createGain(); musicGain.connect(master);
     bus = buses.ui; levels(); load();
     return ctx;
   }
   window.MajlisAudio = {
-    unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); },
+    unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); if (player && player.paused) startMusic(); },
+    music(name) { try { music(name); } catch (e) {} },
+    get musicName() { return musicName; },
+    get musicTime() { return player && !player.paused && ctx.state === 'running' ? player.currentTime : -1; },
     voice(slot, who, kind) { try { if (init()) voice(slot, who, kind); } catch (e) {} },
     play(n, opt) { try { if (!init()) return; bus = n in HITS ? buses.hits : buses.ui; sample(n, opt); } catch (e) {} },
     volume(k) { return vol[k]; },

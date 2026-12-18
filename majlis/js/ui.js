@@ -87,10 +87,10 @@
   }
   function pressAny() { if (S.step !== 'press') return; A.unlock(); A.play('select'); S.titleT0 = Math.min(S.titleT0, performance.now() - 2000); S.lockUntil = performance.now() + 250; titleStep('menu'); }
   function toMenu() {
-    endMatch(); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
+    endMatch(); A.music('title'); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
   }
   function openSelect(mode) {
-    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect(); A.play('choose');
+    S.mode = mode; S.sel = { phase: 'p1', p1: S.sel.p1 || 0, p2: 1, cur: tileOf(S.sel.p1 || 0) }; show('s-select'); setupSelect(); A.music('title'); A.play('choose');
     if (mode === 'vs2p' && isTouchDevice() && !I.connectedPads().length) toast('اللعب الثنائي يحتاج لوحة مفاتيح أو يدين تحكم');
   }
   $('#s-title').addEventListener('click', e => {
@@ -203,7 +203,7 @@
     S.match = new E.Match({ data: D, p1: { id: p1, human: true }, p2: { id: p2, human: mode === 'vs2p' }, stage, training: mode === 'training', difficulty: S.diff, roundsToWin: CFG.roundsToWin, roundTime: CFG.roundTime, superCost: CFG.superCost, knockdownHits: CFG.knockdownHits });
     S.vfx = []; S.resultShown = false; S.paused = false; S.shownHits = [0, 0]; S.backdropStage = D.stages[stage].id;
     // VS
-    show('s-vs'); const vs = $('#s-vs');
+    show('s-vs'); const vs = $('#s-vs'); A.music(null);   // سكوت لحظة التصادم
     R.clearPreviews();
     [['.l', p1], ['.r', p2]].forEach(([sel, id]) => { const e = vs.querySelector('.vside' + sel); e.querySelector('.bigface').src = `img/chars/${id}_portrait.webp`; e.style.setProperty('--acc', COL[id]); e.querySelector('b').textContent = nm(id); e.querySelector('b').style.color = COL[id]; e.querySelector('i').textContent = nm(id, 'en'); R.addPreview(e.querySelector('canvas'), id); });
     $('#vsStage').textContent = D.stages[stage].ar; $('#vsRound').textContent = mode === 'arcade' ? `الأركيد — المعركة ${S.arcade.idx + 1} من ${S.arcade.opp.length}` : mode === 'training' ? 'وضع التدريب' : mode === 'vs2p' ? 'لاعب ضد لاعب' : 'قتال ضد الكمبيوتر';
@@ -257,7 +257,7 @@
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
       switch (e.type) {
-        case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
+        case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; A.music('round' + (last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
         case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name !== 'combo') A.play('swing'); else if (!kit.fire) A.play('beam'); if (e.name !== 'combo' && e.name !== 'super') say(m, e.slot, 'atk'); break; }
@@ -318,7 +318,7 @@
 
   /* ---------- نهاية المباراة ---------- */
   function showResult() {
-    const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id;
+    const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id; A.music('title');
     const win = w === 0 || m.slots[1].human; const names = nm(id);
     A.play(S.mode === 'vs2p' ? 'winner' : w === 0 ? 'you_win' : 'you_lose');
     $('#resTag').textContent = S.mode === 'vs2p' ? (w === 0 ? 'اللاعب 1 يفوز' : 'اللاعب 2 يفوز') : (w === 0 ? 'فوز!' : 'خسرت هذي الجولة');
@@ -447,6 +447,7 @@
   function boot() {
     $('#app').style.opacity = 0; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1280, 720);
     R.load().then(() => {
+      A.music('title');   // تبدأ مع أول لمسة إذا المتصفح منعها
       $('#app').style.transition = 'opacity .4s'; $('#app').style.opacity = 1; S.titleT0 = performance.now(); show('s-title'); titleStep('press'); requestAnimationFrame(frame); updateTouch(); if (!(document.documentElement.requestFullscreen)) $('#fullBtn').hidden = true;
       if (document.fonts) document.fonts.load('1000 100px Cairo', 'المجلس');
     });
