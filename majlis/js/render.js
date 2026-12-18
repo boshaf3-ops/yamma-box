@@ -2,7 +2,7 @@
 (function () {
   const D = window.MAJLIS_DATA, E = window.MajlisEngine, CFG = window.MAJLIS_CONFIG;
   const FW = 384, OX = 170, OY = 326;
-  const atlas = {}, hurt = {}, portrait = {}, stageImg = {};
+  const atlas = {}, hurt = {}, portrait = {}, stageImg = {}, fxImg = {};
   const HW = 512, HH = 384, HOX = 256, HOY = 350;
   const R = window.MajlisRender = { atlas, hurt, portrait, stageImg, scale: CFG.spriteScale || 1.2 };
   window.MAJLIS_SCALE = R.scale;
@@ -13,6 +13,7 @@
     const jobs = []; const ids = Object.keys(D.chars);
     ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
+    ['anchor', 'tanker', 'tanker_l', 'crescent'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp`).then(i => fxImg[k] = i)));
     let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
     await Promise.all(jobs);
   };
@@ -104,6 +105,14 @@
   }
   R.drawStage = drawStage;
 
+  /* رسمات المرساة والناقلة والهلال: شريط فيه 4 لقطات */
+  function strip(ctx, key, i, x, y, scale, face, bottom, rot) {
+    const im = fxImg[key]; if (!im || !im.naturalWidth) return;
+    const w = im.naturalWidth / 4, h = im.naturalHeight;
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1); if (rot) ctx.rotate(rot);
+    ctx.drawImage(im, i * w, 0, w, h, -w * scale / 2, bottom ? -h * scale : -h * scale / 2, w * scale, h * scale);
+    ctx.restore();
+  }
   /* ---------- المؤثرات ---------- */
   function zig(ctx, x0, y0, x1, y1, n, amp, seed) {
     ctx.beginPath(); ctx.moveTo(x0, y0);
@@ -114,6 +123,18 @@
   function drawFx(ctx, f, cam, floorY) {
     const p = f.t / f.life, a = 1 - p, x = f.x - cam, tx = f.tx - cam;
     const cy = floorY - f.y; // f.y = ارتفاع اليد فوق الأرض
+    if (f.kind === 'anchorland') { ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.5); strip(ctx, 'anchor', 3, x, floorY + 14, 0.85, f.face, true); ctx.restore(); return; }
+    if (f.kind === 'slash') {   // لمعة نصل السيف
+      ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.7); ctx.translate(x + f.face * 40, cy); ctx.scale(f.face, 1); ctx.lineCap = 'round';
+      [['#3fa9ff', 20], ['#d8f4ff', 9], ['#fff', 4]].forEach(([c, w]) => { ctx.strokeStyle = c; ctx.lineWidth = w * a + 1; ctx.beginPath(); ctx.arc(-10, 0, 86 + p * 26, -1.15 + p * 0.7, 0.75 + p * 0.55); ctx.stroke(); });
+      ctx.restore(); return;
+    }
+    if (f.kind === 'wheel' || f.kind === 'bike') {   // غبار الإطار
+      if (!f.hit) return;
+      ctx.save(); ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#e9d9b4';
+      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(f.hx - cam - f.face * 30 + Math.cos(i * 2.3) * (14 + p * 60), floorY - 14 - Math.abs(Math.sin(i * 1.7)) * p * 46, 15 * a + 4, 0, 7); ctx.fill(); }
+      ctx.restore(); return;
+    }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const k = f.kind;
     if (k === 'beam' || k === 'bigbeam' || k === 'pinkbeam') {
@@ -154,7 +175,7 @@
       for (let i = 0; i < 3; i++) { glowLine(ctx, i ? '#9fffd8' : '#4dff9a', 9 - i * 2); const px = x + (tx - x) * Math.min(1, p * 2 + 0.2) - dir * i * 30; ctx.beginPath(); ctx.arc(px - dir * 40, cy, 70 + i * 18 + p * 30, dir > 0 ? -1.1 : Math.PI - 1.1 + 2.2 - 2.2, dir > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke(); }
       ctx.shadowBlur = 0;
     } else if (k.startsWith('burst-')) {
-      const c = { wave: '#58e0ff', orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
+      const c = { wave: '#58e0ff', orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3', anchor: '#dfe8ff', tanker: '#7fd6ff', crescent: '#ff5a7a' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 * a, 0, 7); ctx.fill();
     }
     ctx.restore();
@@ -214,6 +235,11 @@
     const x = q.x - cam, y = floorY - q.y;
     if (q.kind === 'orange') orb(ctx, x, y, q.face, ['#fff3c8', '#ffa23a', '#e8501a'], 36);
     else if (q.kind === 'wave') wave(ctx, x, y, q);
+    else if (q.kind === 'anchor') strip(ctx, 'anchor', Math.floor(q.t * 9) % 3, x, y, 0.72, q.face, false, q.t * 7);
+    else if (q.kind === 'tanker') {
+      const rise = Math.min(1, q.t / 0.16);   // تطلع من الموج وبعدين تنطلق
+      ctx.save(); ctx.globalAlpha = rise; strip(ctx, q.face > 0 ? 'tanker' : 'tanker_l', q.t < 0.1 ? 0 : 1 + Math.floor(q.t * 11) % 3, x, floorY + 14 + (1 - rise) * 60, 1.55, 1, true); ctx.restore();
+    } else if (q.kind === 'crescent') strip(ctx, 'crescent', q.t < 0.05 ? 0 : q.t < 0.1 ? 1 : 2, x, y, 1.05, q.face, false);
     else if (q.kind === 'green') orb(ctx, x, y, q.face, ['#f0ffd8', '#7dff4a', '#1ea84a'], 36);
     else if (q.kind === 'glasses') {
       orb(ctx, x, y, q.face, ['#fff3c8', '#ff9a1f', '#e8401a'], 34);
