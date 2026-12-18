@@ -156,7 +156,7 @@ kbd{display:inline-block;min-width:1.6em;padding:0 .4em;margin:0 .1em;border-rad
 .hits small{font-size:2.4cqw;margin-inline:.3em}
 #trainInfo{position:absolute;bottom:2cqh;left:50%;transform:translateX(-50%);padding:.6cqh 2cqw;background:#050a20cc;border-radius:1cqw;border:.2cqw solid var(--line);font-size:1.8cqw;font-weight:800;direction:rtl}
 .icon{pointer-events:auto;position:absolute;top:11.5cqh;left:50%;transform:translateX(-50%);width:4.4cqw;height:4.4cqw;border-radius:50%;background:#0d1530aa;border:.2cqw solid #5568a8;font-size:2cqw}
-#banner,#superBanner{position:absolute;left:0;right:0;top:34%;text-align:center;z-index:4;pointer-events:none;font-weight:1000;font-size:11cqw;line-height:1;color:#fff;-webkit-text-stroke:.4cqw #3a1200;paint-order:stroke fill;text-shadow:0 .8cqw 0 #8a2a00,0 0 3cqw #ffb23a;opacity:0}
+#banner,#superBanner{will-change:transform,opacity;position:absolute;left:0;right:0;top:34%;text-align:center;z-index:4;pointer-events:none;font-weight:1000;font-size:11cqw;line-height:1;color:#fff;-webkit-text-stroke:.4cqw #3a1200;paint-order:stroke fill;text-shadow:0 .8cqw 0 #8a2a00,0 0 3cqw #ffb23a;opacity:0}
 #banner.show{animation:ban .8s ease-out forwards}
 #banner.hold{opacity:1;animation:ban2 .3s ease-out}
 #banner small{display:block;font-size:3.4cqw;-webkit-text-stroke:.15cqw #000;margin-top:1cqh;color:var(--gold);text-shadow:0 .2cqw 0 #000}

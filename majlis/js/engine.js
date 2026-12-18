@@ -4,20 +4,21 @@
 'use strict';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORLD = 1664, VIEW = 1280, STEP = 1 / 60;
+const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pleft', 'pright'];
 
 /* ---------- الضربات العادية (الأزمنة من ملف Animation Bible) ---------- */
 const BASIC = {
-  light: { anim: 'jab',         speed: 1, hit: [0.19], dmg: [6],  reach: 150, stun: 0.30, push: 24, hs: 0.06, gain: 8 },
-  heavy: { anim: 'heavy_punch', speed: 1, hit: [0.36], dmg: [11], reach: 180, stun: 0.42, push: 52, hs: 0.10, gain: 10 },
-  kick:  { anim: 'kick',        speed: 1, hit: [0.23], dmg: [9],  reach: 190, stun: 0.36, push: 40, hs: 0.08, gain: 9 },
-  low:   { anim: 'low_kick',    speed: 1, hit: [0.23], dmg: [8],  reach: 195, stun: 0.36, push: 34, hs: 0.07, gain: 9 }
+  light: { anim: 'jab',         speed: 1, hit: [0.19], dmg: [6],  reach: 150, stun: 0.30, push: 24, hs: 0.03, gain: 8 },
+  heavy: { anim: 'heavy_punch', speed: 1, hit: [0.36], dmg: [11], reach: 180, stun: 0.42, push: 52, hs: 0.065, gain: 10 },
+  kick:  { anim: 'kick',        speed: 1, hit: [0.23], dmg: [9],  reach: 190, stun: 0.36, push: 40, hs: 0.045, gain: 9 },
+  low:   { anim: 'low_kick',    speed: 1, hit: [0.23], dmg: [8],  reach: 195, stun: 0.36, push: 34, hs: 0.04, gain: 9 }
 };
 const AIR = {
-  punch: { anim: 'air_punch', speed: 1.4, dmg: [8], reach: 140, from: 0.12, to: 0.36, stun: 0.34, push: 36, hs: 0.07, gain: 8 },
-  kick:  { anim: 'air_kick',  speed: 1.4, dmg: [9], reach: 160, from: 0.12, to: 0.36, stun: 0.36, push: 40, hs: 0.08, gain: 8 }
+  punch: { anim: 'air_punch', speed: 1.4, dmg: [8], reach: 140, from: 0.12, to: 0.36, stun: 0.34, push: 36, hs: 0.04, gain: 8 },
+  kick:  { anim: 'air_kick',  speed: 1.4, dmg: [9], reach: 160, from: 0.12, to: 0.36, stun: 0.36, push: 40, hs: 0.045, gain: 8 }
 };
 // ضربات خاصة بمقاتل بدل العادية: سيف أسامة أطول وأقوى شوي
-const OWN = { osama: { light: { anim: 'jab', speed: 1, hit: [0.19], dmg: [8], reach: 190, stun: 0.30, push: 24, hs: 0.07, gain: 8, blade: true } } };
+const OWN = { osama: { light: { anim: 'jab', speed: 1, hit: [0.19], dmg: [8], reach: 190, stun: 0.30, push: 24, hs: 0.035, gain: 8, blade: true } } };
 /* ---------- الكومبو والسوبر لكل مقاتل (آخر إصابة فيها تطيّح الخصم) ---------- */
 const FLAME_SPEED = 3200, FLAME_HOLD = 0.2, FLAME_JUMP = 110;
 const stream = (fx, dmg, t, push, half, life) => ({ fx, reach: 1800, hit: [t], dmg: [dmg], stun: 0.45, push, stream: { half, life } });
@@ -58,10 +59,10 @@ const SPECIAL = {
     combo: { fx: 'wheel', reach: 250, min: 120, hit: [0.53], dmg: [22], stun: 0.45, push: 60, launch: 1.15, rush: [0.21, 0.52, 620] },
     super: { fx: 'bike', reach: 800, hit: [], dmg: [35], stun: 0.5, push: 110, launch: 1.4, dash: { from: 0.32, to: 0.74, speed: 1700, range: 175, through: true } }
   },
-  // محمد بوكو: يرمي المرساة قوس / ناقلة بابكو تعبر الساحة (تنقفز)
+  // محمد بابكو: يرمي المرساة قوس / ناقلة بابكو تعبر الساحة (تنقفز)
   boku: {
     combo: { fx: 'anchor', reach: 900, hit: [0.43], dmg: [23], stun: 0.45, push: 60, proj: { speed: 0, kind: 'anchor', w: 85, top: 210, arc: { time: 0.8, g: 2200 } } },
-    super: { fx: 'tanker', reach: 1800, hit: [0.46], dmg: [37], stun: 0.5, push: 130, launch: 1.35, proj: { speed: 950, kind: 'tanker', w: 150, top: 120, floor: true, pierce: true, back: 60 } }
+    super: { fx: 'tanker', reach: 1800, hit: [0.46], dmg: [37], stun: 0.5, push: 130, launch: 1.35, armor: 0.6, proj: { speed: 760, kind: 'tanker', w: 260, top: 420, floor: true, pierce: true, back: 200 } }
   },
   // أسامة: ضربتين بالكاتانا / هلال برق يوصل لآخر الساحة
   osama: {
@@ -101,7 +102,7 @@ class Match {
     this.slots = [opts.p1, opts.p2];
     this.score = [0, 0]; this.round = 0; this.draws = 0; this.matchWinner = -1;
     this.events = []; this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = [];
-    this.now = 0; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.camera = (WORLD - VIEW) / 2;
+    this.now = 0; this.held = [{}, {}]; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.camera = (WORLD - VIEW) / 2;
     this.ai = [{ t: 0, hold: 0, guard: 0, plan: null }, { t: 0, hold: 0, guard: 0, plan: null }];
     this.startRound();
   }
@@ -141,6 +142,7 @@ class Match {
     else f.energy = clamp(f.energy + 3, 0, 100);
     const dur = this.animLen(f, r.anim) / r.speed;
     f.state = 'attack'; f.t = 0; f.vx = 0; f.guard = false; f.buffer = null;
+    if (r.armor) f.invuln = r.armor;
     f.action = { name, r, t: 0, dur, hi: 0, face: f.face, rushed: 0 };
     this.emit('swing', { slot: f.slot, name });
     return true;
@@ -176,7 +178,7 @@ class Match {
         if (done && f.pairs >= 3) { f.pairs = 0; f.pending = null; this.begin(f, 'combo', true); return; }
         if (done) this.emit('pair', { slot: f.slot, n: f.pairs });
       }
-      if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: 0.18 }; }
+      if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; }
     };
     if (inp.pcross) press('x', 'light');
     if (inp.pcircle) press('o', inp.down ? 'low' : 'kick');
@@ -219,7 +221,7 @@ class Match {
     // دفع المهاجم إذا كان الخصم بالزاوية
     const lim = (tgt.x <= this.left + 2 && dir < 0) || (tgt.x >= this.right - 2 && dir > 0);
     if (lim && att.state !== 'jump') att.vx = -dir * pushAmt * 4;
-    this.hitstop = Math.max(this.hitstop, blocked ? 0.04 : (r.hs || 0.08) + (special ? 0.04 : 0));
+    this.hitstop = Math.max(this.hitstop, blocked ? 0.02 : (r.hs || 0.05) + (special ? 0.02 : 0));
     this.shake = Math.max(this.shake, blocked ? 2 : special ? 9 : 4);
     if (tgt.hp <= 0) this.koStart(tgt, att);
     return true;
@@ -395,7 +397,8 @@ class Match {
       case 'hit': case 'blockstun': {
         f.stun -= dt; if (f.state === 'blockstun') f.guardT += dt; this.applyVx(f, dt, 10);
         if (f.state === 'blockstun' && inp.down) f.guard = true;
-        if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; }
+        if (f.human && f.state === 'hit') { const b = inp.pcross ? 'light' : inp.pcircle ? (inp.down ? 'low' : 'kick') : inp.psquare ? 'heavy' : null; if (b) f.buffer = { name: b, t: 0.25 }; }
+        if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; if (f.buffer && f.buffer.name !== 'jump') { const b = f.buffer; f.buffer = null; this.begin(f, b.name); } }
         break;
       }
       case 'fall': {
@@ -461,8 +464,13 @@ class Match {
     this.phaseT += dt;
     const ins = [inputs && inputs[0] || IN0, inputs && inputs[1] || IN0];
     // مؤقتات التوقف (ضربة / سوبر)
-    if (this.freeze > 0) { this.freeze -= dt; return this.afterStep(dt); }
-    if (this.hitstop > 0) { this.hitstop -= dt; return this.afterStep(dt); }
+    if (this.freeze > 0 || this.hitstop > 0) {
+      // ضغطة وقت توقف الضربة ما تضيع: تنحفظ وتنفذ أول ما يكمل
+      ins.forEach((inp, i) => EDGES.forEach(k => { if (inp[k]) this.held[i][k] = 1; }));
+      if (this.freeze > 0) this.freeze -= dt; else this.hitstop -= dt;
+      return this.afterStep(dt);
+    }
+    ins.forEach((inp, i) => { ins[i] = Object.assign({}, inp, this.held[i]); this.held[i] = {}; });
 
     // مراحل الجولة
     if (this.phase === 'intro') {
@@ -532,7 +540,7 @@ class Match {
         this.fx.push({ kind: 'burst-' + p.kind, x: p.pierce ? tgt.x : p.x, y: p.pierce ? 110 : p.y, tx: p.x, t: 0, life: 0.28, face: p.face });
       }
       if (p.g && p.y <= 20 && p.vy < 0 && !p.dead) { p.dead = true; this.shake = Math.max(this.shake, 6); this.emit('clang', { slot: p.owner }); this.fx.push({ kind: 'anchorland', x: p.x, y: 0, tx: p.x, t: 0, life: 0.35, face: p.face }); }
-      const out = p.pierce ? 320 : 0;
+      const out = p.pierce ? 520 : 0;
       if (p.x < -out || p.x > WORLD + out || p.t > p.life) p.dead = true;
     }
     this.proj = this.proj.filter(p => !p.dead);

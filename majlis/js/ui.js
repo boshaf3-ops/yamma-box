@@ -206,7 +206,7 @@
     if (mode === 'arcade') { p2 = S.arcade.opp[S.arcade.idx]; stage = S.arcade.stages[S.arcade.idx]; }
     I.setTwoPlayers(mode === 'vs2p'); I.clear();
     S.match = new E.Match({ data: D, p1: { id: p1, human: true }, p2: { id: p2, human: mode === 'vs2p' }, stage, training: mode === 'training', difficulty: S.diff, roundsToWin: CFG.roundsToWin, roundTime: CFG.roundTime, superCost: CFG.superCost, knockdownHits: CFG.knockdownHits });
-    S.vfx = []; S.resultShown = false; S.paused = false; S.shownHits = [0, 0]; S.backdropStage = D.stages[stage].id;
+    R.prepare([p1, p2]); S.vfx = []; S.resultShown = false; S.paused = false; S.shownHits = [0, 0]; S.backdropStage = D.stages[stage].id;
     // VS
     show('s-vs'); const vs = $('#s-vs'); A.music(null);   // سكوت لحظة التصادم
     R.clearPreviews();
@@ -427,7 +427,9 @@
   let last = performance.now(), acc = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    let dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (Math.abs(dt - E.STEP) < 0.004) dt = E.STEP;   // تذبذب بسيط بالمتصفح ما يخلي لقطة بدون حركة
+    let stepped = 0;
     const m = S.match;
     // يد التحكم في القوائم
     if (S.screen === 'title' && S.step === 'press') { if (I.anyPadButton()) { I.menuPad(); pressAny(); } }
@@ -436,17 +438,18 @@
 
     if (m && S.screen === 'fight' && !S.paused) {
       acc += dt;
-      while (acc >= E.STEP) {
+      while (acc >= E.STEP - 1e-6) {
+        stepped++;
         const in0 = I.poll(0), in1 = S.mode === 'vs2p' ? I.poll(1) : E.IN0;
         m.step(E.STEP, [in0, in1]); onEvents(m); acc -= E.STEP;
       }
-      S.vfx.forEach(v => v.t += dt); S.vfx = S.vfx.filter(v => v.t < v.life);
+      S.vfx.forEach(v => v.t += dt); S.vfx = S.vfx.filter(v => v.t < v.life).slice(-4);
       updateHud(m);
       if (S.matchEndTimer > 0) { S.matchEndTimer -= dt; if (S.matchEndTimer <= 0 && !S.resultShown) showResult(); }
     } else acc = 0;
 
     // رسم
-    if (m && (S.screen === 'fight' || S.screen === 'pause')) R.drawMatch(ctx, m, S.vfx);
+    if (m && (S.screen === 'fight' || S.screen === 'pause')) { if (stepped || S.paused) R.drawMatch(ctx, m, S.vfx); }   // شاشات 120 ما نعيد رسم نفس اللقطة
     else if (m && (S.screen === 'vs' || S.screen === 'result')) { R.drawStage(ctx, m.stage, m.camera); ctx.fillStyle = '#04060fb0'; ctx.fillRect(0, 0, 1280, 720); }
     else if (S.screen === 'title') TITLE.draw(ctx, (now - S.titleT0) / 1000, S.step === 'mode' ? 108 : S.step === 'menu' ? 50 : 0);
     else R.drawBackdrop(ctx, now / 1000, S.backdropStage);

@@ -8,6 +8,17 @@
   window.MAJLIS_SCALE = R.scale;
   const COL = {}; Object.keys(D.chars).forEach(id => COL[id] = D.chars[id].accent); R.COL = COL;
 
+  // صور مقاتلي المباراة مفكوكة وجاهزة، عشان ما يفكها المتصفح وسط الضرب
+  const ready = {};
+  R.prepare = function (list) {
+    if (!window.createImageBitmap) return;
+    Object.keys(ready).forEach(id => { if (!list.includes(id)) { const o = ready[id]; delete ready[id]; if (o.a) o.a.close(); if (o.h) o.h.close(); } });
+    list.forEach(id => {
+      if (ready[id]) return; const o = ready[id] = {};
+      const keep = k => b => { if (ready[id] === o) o[k] = b; else b.close(); };
+      createImageBitmap(atlas[id]).then(keep('a'), () => {}); createImageBitmap(hurt[id]).then(keep('h'), () => {});
+    });
+  };
   const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = src; });
   R.load = async function (cb) {
     const jobs = []; const ids = Object.keys(D.chars);
@@ -69,8 +80,8 @@
   R.poseOf = poseOf;
 
   function drawCell(ctx, id, frame, x, y, s, face, glow, sq) {
-    const im = atlas[id]; if (!im || !im.naturalWidth) return;
-    const cw = im.naturalWidth / 4, ox = cw === FW ? OX : 168;   // المقاتلون الجدد خاناتهم 512 عرض
+    const im = ready[id] && ready[id].a || atlas[id], iw = im && (im.naturalWidth || im.width); if (!iw) return;
+    const cw = iw / 4, ox = cw === FW ? OX : 168;   // المقاتلون الجدد خاناتهم 512 عرض
     const sx = (frame % 4) * cw, sy = Math.floor(frame / 4) * FW;
     ctx.save(); ctx.translate(x, y); ctx.scale(face, sq || 1);
     ctx.drawImage(im, sx, sy, cw, FW, -ox * s, -OY * s, cw * s, FW * s);
@@ -79,7 +90,7 @@
   }
   R.drawCell = drawCell;
   function drawHurt(ctx, id, k, x, y, s, face, glow) {
-    const im = hurt[id]; if (!im || !im.naturalWidth) return;
+    const im = ready[id] && ready[id].h || hurt[id]; if (!im || !(im.naturalWidth || im.width)) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
     ctx.drawImage(im, k * HW, 0, HW, HH, -HOX * s, -HOY * s, HW * s, HH * s);
     if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.8, glow * 5); ctx.drawImage(im, k * HW, 0, HW, HH, -HOX * s, -HOY * s, HW * s, HH * s); }
@@ -117,9 +128,14 @@
   function zig(ctx, x0, y0, x1, y1, n, amp, seed) {
     ctx.beginPath(); ctx.moveTo(x0, y0);
     for (let i = 1; i < n; i++) { const t = i / n; ctx.lineTo(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + Math.sin(seed * 31 + i * 12.9898) * amp * (i % 2 ? 1 : -1)); }
-    ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.lineTo(x1, y1);
   }
-  function glowLine(ctx, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.shadowColor = col; ctx.shadowBlur = w * 2; }
+  // توهج خفيف: خط عريض شفاف وفوقه الخط نفسه (ما نستخدم shadowBlur لأنه ثقيل جداً على الجوال)
+  function glowStroke(ctx, col, w) {
+    const a = ctx.globalAlpha; ctx.strokeStyle = col;
+    ctx.globalAlpha = a * 0.3; ctx.lineWidth = w * 2.6; ctx.stroke();
+    ctx.globalAlpha = a; ctx.lineWidth = w; ctx.stroke();
+  }
   function drawFx(ctx, f, cam, floorY) {
     const p = f.t / f.life, a = 1 - p, x = f.x - cam, tx = f.tx - cam;
     const cy = floorY - f.y; // f.y = ارتفاع اليد فوق الأرض
@@ -146,8 +162,7 @@
       if (f.hit) { ctx.beginPath(); ctx.arc(f.hx - cam, cy, hgt * 1.1 * (1 + p), 0, 7); ctx.fillStyle = c2; ctx.globalAlpha = a * 0.7; ctx.fill(); }
     } else if (k === 'dash') {
       ctx.globalAlpha = a;
-      for (let i = 0; i < 5; i++) { glowLine(ctx, i % 2 ? '#ffd25a' : '#ff6a1f', 7 - i); const yy = cy - 60 + i * 30; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - f.face * (90 + i * 26), yy); ctx.stroke(); }
-      ctx.shadowBlur = 0;
+      for (let i = 0; i < 5; i++) { const yy = cy - 60 + i * 30; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - f.face * (90 + i * 26), yy); glowStroke(ctx, i % 2 ? '#ffd25a' : '#ff6a1f', 7 - i); }
     } else if (k === 'aiburst') {
       const lockT = 0.55, grow = Math.min(1, f.t / lockT), burst = Math.max(0, (f.t - lockT) / (f.life - lockT));
       const px = tx + (f.t < lockT ? Math.sin(f.t * 90) * 7 : 0), py = floorY - 150 - (1 - grow) * 200;
@@ -157,23 +172,22 @@
       ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3b0a72'; ctx.lineWidth = 8; ctx.font = `900 ${Math.round(40 + grow * 50)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText('AI', px, py); ctx.fillText('AI', px, py);
     } else if (k === 'flash' || k === 'storm') {
       const big = k === 'storm', n = big ? 5 : 3; ctx.globalAlpha = Math.min(1, a * 1.8);
-      for (let i = 0; i < n; i++) { glowLine(ctx, i % 2 ? '#fff' : '#58e6ff', big ? 7 : 4); zig(ctx, x, cy + (i - n / 2) * 14, tx, cy + (i - n / 2) * 20, 9, big ? 34 : 20, f.t * 40 + i); }
-      ctx.shadowBlur = 0; const gr = ctx.createRadialGradient(x, cy, 4, x, cy, big ? 150 : 90); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#58e6ff00'); ctx.fillStyle = gr; ctx.globalAlpha = a; ctx.fillRect(x - 160, cy - 160, 320, 320);
+      for (let i = 0; i < n; i++) { zig(ctx, x, cy + (i - n / 2) * 14, tx, cy + (i - n / 2) * 20, 9, big ? 34 : 20, f.t * 40 + i); glowStroke(ctx, i % 2 ? '#fff' : '#58e6ff', big ? 7 : 4); }
+      const gr = ctx.createRadialGradient(x, cy, 4, x, cy, big ? 150 : 90); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#58e6ff00'); ctx.fillStyle = gr; ctx.globalAlpha = a; ctx.fillRect(x - 160, cy - 160, 320, 320);
       if (big) { ctx.globalAlpha = a * 0.25; ctx.fillStyle = '#8ff'; ctx.fillRect(0, 0, 1280, 720); }
     } else if (k === 'filament') {
       // خيوط كاملة من اليد لآخر الساحة
       const len = Math.abs(tx - x), dir = Math.sign(tx - x) || 1, reach = len * Math.min(1, f.t / 0.11);
       ctx.globalAlpha = Math.min(1, a * 2.2);
       for (let i = 0; i < 7; i++) {
-        glowLine(ctx, i % 2 ? '#fff4c8' : '#ffb35a', i === 3 ? 5 : 2.6); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, cy);
+        ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, cy);
         for (let d = 24; d <= reach; d += 24) ctx.lineTo(x + dir * d, cy + (i - 3) * 10 * Math.min(1, d / 190) + Math.sin(d * 0.022 - f.t * 34 + i * 1.9) * 9 * Math.min(1, d / 120));
-        ctx.stroke();
+        glowStroke(ctx, i % 2 ? '#fff4c8' : '#ffb35a', i === 3 ? 5 : 2.6);
       }
-      ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, cy, 16 + 8 * a, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, cy, 16 + 8 * a, 0, 7); ctx.fill();
     } else if (k === 'wind') {
       ctx.globalAlpha = Math.min(1, a * 1.8); const dir = f.face;
-      for (let i = 0; i < 3; i++) { glowLine(ctx, i ? '#9fffd8' : '#4dff9a', 9 - i * 2); const px = x + (tx - x) * Math.min(1, p * 2 + 0.2) - dir * i * 30; ctx.beginPath(); ctx.arc(px - dir * 40, cy, 70 + i * 18 + p * 30, dir > 0 ? -1.1 : Math.PI - 1.1 + 2.2 - 2.2, dir > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke(); }
-      ctx.shadowBlur = 0;
+      for (let i = 0; i < 3; i++) { const px = x + (tx - x) * Math.min(1, p * 2 + 0.2) - dir * i * 30; ctx.beginPath(); ctx.arc(px - dir * 40, cy, 70 + i * 18 + p * 30, dir > 0 ? -1.1 : Math.PI - 1.1 + 2.2 - 2.2, dir > 0 ? 1.1 : Math.PI + 1.1); glowStroke(ctx, i ? '#9fffd8' : '#4dff9a', 9 - i * 2); }
     } else if (k.startsWith('burst-')) {
       const c = { wave: '#58e0ff', orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3', anchor: '#dfe8ff', tanker: '#7fd6ff', crescent: '#ff5a7a' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 * a, 0, 7); ctx.fill();
@@ -238,7 +252,7 @@
     else if (q.kind === 'anchor') strip(ctx, 'anchor', Math.floor(q.t * 9) % 3, x, y, 0.72, q.face, false, q.t * 7);
     else if (q.kind === 'tanker') {
       const rise = Math.min(1, q.t / 0.16);   // تطلع من الموج وبعدين تنطلق
-      ctx.save(); ctx.globalAlpha = rise; strip(ctx, q.face > 0 ? 'tanker' : 'tanker_l', q.t < 0.1 ? 0 : 1 + Math.floor(q.t * 11) % 3, x, floorY + 14 + (1 - rise) * 60, 1.55, 1, true); ctx.restore();
+      ctx.save(); ctx.globalAlpha = rise; strip(ctx, q.face > 0 ? 'tanker' : 'tanker_l', q.t < 0.1 ? 0 : 1 + Math.floor(q.t * 11) % 3, x, floorY + 34 + (1 - rise) * 90, 2.7, 1, true); ctx.restore();
     } else if (q.kind === 'crescent') strip(ctx, 'crescent', q.t < 0.05 ? 0 : q.t < 0.1 ? 1 : 2, x, y, 1.05, q.face, false);
     else if (q.kind === 'green') orb(ctx, x, y, q.face, ['#f0ffd8', '#7dff4a', '#1ea84a'], 36);
     else if (q.kind === 'glasses') {
@@ -284,9 +298,10 @@
     const p = v.t / v.life, a = 1 - p, x = v.x - cam, y = v.y;
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
     const col = v.kind === 'blockspark' ? '#8fd8ff' : v.kind === 'bigspark' ? '#ffb347' : '#fff3b0';
-    const n = v.kind === 'bigspark' ? 12 : 8, len = (v.kind === 'bigspark' ? 90 : 55) * (0.4 + p), w = (v.kind === 'bigspark' ? 7 : 4) * a + 1;
-    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.shadowColor = col; ctx.shadowBlur = 14;
-    for (let i = 0; i < n; i++) { const an = i * Math.PI * 2 / n + v.seed, in0 = len * 0.3; ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * in0, y + Math.sin(an) * in0); ctx.lineTo(x + Math.cos(an) * len, y + Math.sin(an) * len); ctx.stroke(); }
+    const n = v.kind === 'bigspark' ? 10 : 7, len = (v.kind === 'bigspark' ? 90 : 55) * (0.4 + p), w = (v.kind === 'bigspark' ? 7 : 4) * a + 1;
+    ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i < n; i++) { const an = i * Math.PI * 2 / n + v.seed, in0 = len * 0.3; ctx.moveTo(x + Math.cos(an) * in0, y + Math.sin(an) * in0); ctx.lineTo(x + Math.cos(an) * len, y + Math.sin(an) * len); }
+    glowStroke(ctx, col, w);
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 16 * a + 4, 0, 7); ctx.fill();
     ctx.restore();
   }

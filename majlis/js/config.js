@@ -18,7 +18,7 @@ window.MAJLIS_CONFIG = {
     rose:  { ar: 'جوجو',      en: 'Jojo'       },
     feast: { ar: 'خالدن',     en: 'Khalden'    },
     ammar: { ar: 'عمار',      en: 'Ammar'      },
-    boku:  { ar: 'محمد بوكو', en: 'Mohd Boku'  },
+    boku:  { ar: 'محمد بابكو', en: 'Mohd Bapco' },
     osama: { ar: 'أسامة',     en: 'Osama'      }
   },
 
@@ -35,7 +35,7 @@ window.MAJLIS_CONFIG = {
     rose:  { combo: 'باقة ورد وبتلات',                    super: 'تتحول وتطلق شعاع وردي' },
     feast: { combo: 'لهيب لآخر الساحة (اقفز أو نزّل راسك)', super: 'لهيب عملاق فيه شاورما ودياي ولحم' },
     ammar: { combo: 'قفزة العجلة بالدراجة',                super: 'يندفع بالدراجة ويعبر خصمه' },
-    boku:  { combo: 'يرمي مرساة السفينة',                  super: 'ناقلة بابكو تعبر الساحة (اقفز عشان تتفاداها)' },
+    boku:  { combo: 'يرمي مرساة السفينة',                  super: 'ناقلة بابكو العملاقة تعبر الساحة' },
     osama: { combo: 'ضربتين بالكاتانا',                    super: 'هلال برق أزرق وأحمر لآخر الساحة' }
   },
 

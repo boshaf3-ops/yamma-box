@@ -72,9 +72,13 @@ console.log('OK');
   const m=ready('osama','solar',true,false,185); run(m,.8,once({pcross:1})); assert.equal(100-m.f[1].hp,8,'sword'); }
 for(const side of [false,true]){ // ناقلة بوكو والهلال يوصلون لآخر الساحة من الجهتين
   for(const [c,mv,d] of [['boku',{ptriangle:1},37],['osama',{ptriangle:1},39]]){ const m=ready(c,'solar',false,false,1100); m.slots[1].human=true; m.f[0].x=side?1400:250; m.f[1].x=side?300:1350; m.f[0].energy=100; run(m,4,once(mv)); assert.equal(100-m.f[1].hp,d,c+' far '+side); } }
-{ // الناقلة تنقفز
+{ // الناقلة كبيرة: ما تنقفز
   const m=ready('boku','solar',false,false,700); m.slots[1].human=true; m.f[0].x=300; m.f[1].x=1000; m.f[0].energy=100; let j=false;
-  run(m,4,once({ptriangle:1}),()=>{const p=m.proj[0]; if(p&&!j&&Math.abs(p.x-m.f[1].x)<400){j=true;return P({pup:1,up:1})} return E.IN0}); assert.equal(m.f[1].hp,100,'jump tanker '+m.f[1].hp); }
+  run(m,4,once({ptriangle:1}),()=>{const p=m.proj[0]; if(p&&!j&&Math.abs(p.x-m.f[1].x)<400){j=true;return P({pup:1,up:1})} return E.IN0}); assert.equal(m.f[1].hp,63,'jump tanker '+m.f[1].hp); }
+{ // تنقطع ضربة قريبة؟ لا، الناقلة تطلع دايماً
+  const m=ready('boku','solar',false,false,150); m.slots[1].human=true; m.f[0].x=600; m.f[1].x=750; m.f[0].energy=100; let seen=false; run(m,4,once({ptriangle:1}),()=>P({pcross:1}),x=>{if(x.proj.length)seen=true}); assert(seen,'tanker always comes'); }
+{ // ضغطة وقت توقف الضربة تنحفظ
+  const m=ready('solar','flash',false,false,150); m.hitstop=0.05; run(m,.3,once({pcross:1})); assert.equal(100-m.f[1].hp,6,'held press '+m.f[1].hp); }
 for(const d of [150,300,500,800]) { // المرساة تنزل على الخصم من قريب وبعيد
   const m=ready('boku','solar',false,false,d); m.slots[1].human=true; m.f[0].x=300; m.f[1].x=300+d; run(m,3,once({pcombo:1})); assert.equal(100-m.f[1].hp,23,'anchor '+d+' '+m.f[1].hp); }
 { // دراجة عمار تعبر الخصم، وإذا صدها توقف عنده
