@@ -159,5 +159,6 @@
 <script src="js/render.js"></script>
 <script src="js/title.js"></script>
 <script src="js/ui.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});</script>
 </body>
 </html>

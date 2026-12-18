@@ -188,10 +188,11 @@ const stars = [[60,40],[150,90],[260,30],[420,70],[540,35],[600,120],[90,150],[3
 const scene = (from, to, body) => `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${from.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g${from.slice(1)})"/>${stars}${body}</svg>`;
 const GAMES = [
   { name: 'مغامرة شافع وخالد', tags: ['مغامرات', 'تحديات'], image: 'card0.jpg', path: 'mama-box/' },
-  { name: 'لعبة المغامرة', tags: ['مغامرات', 'تحديات'], art: scene('#1b1546', '#0f5a53', '<circle cx="480" cy="100" r="48" fill="#ffe9a8"/><path d="M0 360L170 150l120 150 100-190 250 250z" fill="#2b2a6b"/><path d="M390 110l38 46-24-8-16 16-14-17-22 9z" fill="#fff"/><path d="M0 360V290q180-70 340 0t300-30v100z" fill="#123b3a"/><path d="M390 110V66l44 12-44 14" fill="#3fe39a" stroke="#3fe39a" stroke-width="4"/>') },
-  { name: 'لعبة الفرق', tags: ['فريقين', 'تحديات'], art: scene('#3b1668', '#12203f', '<path d="M225 120h190c70 0 108 150 62 168-34 13-60-48-92-48H255c-32 0-58 61-92 48-46-18-8-168 62-168z" fill="#9b6cff"/><path d="M245 155v64M213 187h64" stroke="#fff" stroke-width="18" stroke-linecap="round"/><circle cx="392" cy="168" r="15" fill="#3fe39a"/><circle cx="428" cy="200" r="15" fill="#ffc531"/><circle cx="356" cy="200" r="15" fill="#ff5d73"/><circle cx="392" cy="232" r="15" fill="#2fb8ff"/>') },
-  { name: 'لعبة الذكاء', tags: ['ذكاء', 'استراتيجية'], art: scene('#0e3b4a', '#3a1f6b', '<g stroke="#ffffff55" stroke-width="3"><path d="M220 80h90v32a20 20 0 1 0 0 36v32h-90z" fill="#27c07d"/><path d="M310 80h110v100h-38a20 20 0 1 0-36 0h-36v-32a20 20 0 1 1 0-36z" fill="#9b6cff"/><path d="M220 180h90v32a20 20 0 1 1 0 36v32h-90z" fill="#2fb8ff"/><path d="M310 180h36a20 20 0 1 1 36 0h38v100H310v-32a20 20 0 1 0 0-36z" fill="#ffc531"/></g>') },
-  { name: 'لعبة الأبطال', tags: ['مغامرات', 'استراتيجية'], art: scene('#4a1a4f', '#10342a', '<circle cx="320" cy="165" r="125" fill="#ffffff12"/><path d="M255 80h130v60a65 65 0 0 1-130 0z" fill="#ffc531"/><path d="M255 100h-35c0 40 15 60 45 62M385 100h35c0 40-15 60-45 62" fill="none" stroke="#ffc531" stroke-width="14"/><path d="M305 200h30v45h-30z" fill="#e0a800"/><path d="M265 245h110v32H265z" fill="#9b6cff"/><path d="M320 100l12 25 27 3-20 19 5 27-24-13-24 13 5-27-20-19 27-3z" fill="#fff"/>') },
+  { name: 'المجلس فايتر', tags: ['فريقين', 'تحديات'], image: 'majlis-card.jpg', path: 'majlis/' },
+  { name: 'لعبة المغامرة', card: 'card1.jpg', tags: ['مغامرات', 'تحديات'], art: scene('#1b1546', '#0f5a53', '<circle cx="480" cy="100" r="48" fill="#ffe9a8"/><path d="M0 360L170 150l120 150 100-190 250 250z" fill="#2b2a6b"/><path d="M390 110l38 46-24-8-16 16-14-17-22 9z" fill="#fff"/><path d="M0 360V290q180-70 340 0t300-30v100z" fill="#123b3a"/><path d="M390 110V66l44 12-44 14" fill="#3fe39a" stroke="#3fe39a" stroke-width="4"/>') },
+  { name: 'لعبة الفرق', card: 'card2.jpg', tags: ['فريقين', 'تحديات'], art: scene('#3b1668', '#12203f', '<path d="M225 120h190c70 0 108 150 62 168-34 13-60-48-92-48H255c-32 0-58 61-92 48-46-18-8-168 62-168z" fill="#9b6cff"/><path d="M245 155v64M213 187h64" stroke="#fff" stroke-width="18" stroke-linecap="round"/><circle cx="392" cy="168" r="15" fill="#3fe39a"/><circle cx="428" cy="200" r="15" fill="#ffc531"/><circle cx="356" cy="200" r="15" fill="#ff5d73"/><circle cx="392" cy="232" r="15" fill="#2fb8ff"/>') },
+  { name: 'لعبة الذكاء', card: 'card3.jpg', tags: ['ذكاء', 'استراتيجية'], art: scene('#0e3b4a', '#3a1f6b', '<g stroke="#ffffff55" stroke-width="3"><path d="M220 80h90v32a20 20 0 1 0 0 36v32h-90z" fill="#27c07d"/><path d="M310 80h110v100h-38a20 20 0 1 0-36 0h-36v-32a20 20 0 1 1 0-36z" fill="#9b6cff"/><path d="M220 180h90v32a20 20 0 1 1 0 36v32h-90z" fill="#2fb8ff"/><path d="M310 180h36a20 20 0 1 1 36 0h38v100H310v-32a20 20 0 1 0 0-36z" fill="#ffc531"/></g>') },
+  { name: 'لعبة الأبطال', card: 'card4.jpg', tags: ['مغامرات', 'استراتيجية'], art: scene('#4a1a4f', '#10342a', '<circle cx="320" cy="165" r="125" fill="#ffffff12"/><path d="M255 80h130v60a65 65 0 0 1-130 0z" fill="#ffc531"/><path d="M255 100h-35c0 40 15 60 45 62M385 100h35c0 40-15 60-45 62" fill="none" stroke="#ffc531" stroke-width="14"/><path d="M305 200h30v45h-30z" fill="#e0a800"/><path d="M265 245h110v32H265z" fill="#9b6cff"/><path d="M320 100l12 25 27 3-20 19 5 27-24-13-24 13 5-27-20-19 27-3z" fill="#fff"/>') },
 ];
 let toastTimer;
 function soon(name) {
@@ -203,10 +204,9 @@ function soon(name) {
 let cat = CATS[0];
 const playable = (game, cls) => game.path ? `<a class="${cls}" href="${game.path}">▶ العب</a>` : null;
 $('grid').innerHTML = GAMES.map((game, i) => `<article class="card">
-  <div class="pic"><img src="card${i}.jpg" alt="">${game.path ? '' : '<em>قريباً</em>'}</div>
+  <div class="pic"><img src="${game.image || game.card}" alt="">${game.path ? '' : '<em>قريباً</em>'}</div>
   <div class="info"><h3>${game.name}</h3><div class="tags">${game.tags.map((t) => `<span>${t}</span>`).join('')}</div>
   <div class="row"><span>${game.path ? 'جاهزة' : 'تحت التجهيز'}</span>${playable(game, 'go') || `<button type="button" class="go" data-soon="${game.name}">▶ العب</button>`}</div></div></article>`).join('');
-GAMES.forEach((game, i) => { if (game.image) $('grid').children[i].querySelector('img').src = game.image; });
 $('slides').innerHTML = GAMES.map((game) => `<figure class="slide">
   <div class="frame">${game.image ? `<img src="${game.image}" alt="">` : game.art}</div>
   <figcaption>${game.name} ${playable(game, 'btn green') || '<em>قريباً</em>'}</figcaption></figure>`).join('');
@@ -262,5 +262,6 @@ document.addEventListener('click', (e) => {
   document.querySelectorAll('nav button[data-go]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === go)));
 });
 </script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
