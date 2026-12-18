@@ -22,7 +22,7 @@ const stream = (fx, dmg, t, push, half, life) => ({ fx, reach: 1800, hit: [t], d
 const beam = (fx, reach, dmg, t, push) => ({ fx, reach, hit: [t], dmg: [dmg], stun: 0.45, push });
 const shot = (kind, reach, dmg, speed, extra) => ({ fx: kind, reach, hit: [0.41], dmg: [dmg], stun: 0.42, push: 55, proj: Object.assign({ speed, kind }, extra || {}) });
 const SPECIAL = {
-  solar: { combo: beam('beam', 460, 21, 0.41, 60), super: beam('bigbeam', 770, 37, 0.60, 90) },
+  solar: { combo: shot('wave', 1800, 21, 1100), super: Object.assign(beam('bigbeam', 1800, 37, 0.60, 90), { full: true, hold: 0.8 }) },
   flash: { combo: beam('flash', 420, 19, 0.41, 50), super: beam('storm', 850, 38, 0.60, 80) },
   gamer: {
     combo: { fx: 'meteor', reach: 1000, hit: [0.32], dmg: [21], stun: 0.45, push: 40, meteor: true },
@@ -271,7 +271,7 @@ class Match {
     }
     const hit = dist <= r.reach && this.inFront(f, o, a.face) && o.y < 100;
     const endX = r.full ? (a.face > 0 ? WORLD + 60 : -60) : hit ? o.x : f.x + a.face * r.reach;
-    this.fx.push({ kind: r.fx, x: mx, y: cy, tx: endX, t: 0, life: name === 'super' ? 0.5 : 0.34, face: a.face, hit });
+    this.fx.push({ kind: r.fx, x: mx, y: cy, tx: endX, t: 0, life: r.hold || (name === 'super' ? 0.5 : 0.34), face: a.face, hit, hx: hit ? o.x : null });
     if (hit) this.strike(f, o, r, k, { special: true });
   }
 

@@ -9,6 +9,18 @@
     kame_charge: 0.6, kame_fire: 0.9, zap_fire: 0.7, boom: 1, boom_big: 1, flame: 0.8, iron_throw: 0.7, iron_hit: 0.9, iron_lift: 0.8, iron_slam: 1, robot: 0.45, khaldan_super: 1 };
   // أصوات القوائم والإعلان؛ اللي مو مذكور هنا (كلام المعلّق) قوته 0.9
   const UI = { move: 0.25, select: 0.5, back: 0.45, pair: 0.3, noenergy: 0.6, vs: 0.9, ko: 1, win: 0.7 };
+  // صوت اللاعب: كل لاعب له صوت واحد بالمرة، فالجديد يقطع القديم
+  const voices = [null, null], until = [0, 0];
+  function voice(slot, who, kind) {
+    const list = (clips['vo_' + who + '_' + kind] || []).filter(Boolean); if (!list.length || muted) return;
+    const now = ctx.currentTime, weak = kind === 'atk' || kind === 'hurt';
+    if (weak && now < until[slot]) return;                 // لا يتراكم ولا يقطع صرخة أقوى
+    if (voices[slot]) try { voices[slot].stop(); } catch (e) {}
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = 0.96 + Math.random() * 0.08;
+    g.gain.value = kind === 'atk' ? 0.75 : 0.95; s.connect(g); g.connect(buses.hits); s.start();
+    voices[slot] = s; until[slot] = now + (kind === 'atk' ? 0.24 : kind === 'hurt' ? 0.4 : s.buffer.duration);
+  }
   function load() {
     for (const n in SFX) SFX[n].forEach((b64, i) => {
       const raw = atob(b64), bytes = new Uint8Array(raw.length); for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
@@ -45,6 +57,7 @@
   }
   window.MajlisAudio = {
     unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); },
+    voice(slot, who, kind) { try { if (init()) voice(slot, who, kind); } catch (e) {} },
     play(n, opt) { try { if (!init()) return; bus = n in HITS ? buses.hits : buses.ui; sample(n, opt); } catch (e) {} },
     volume(k) { return vol[k]; },
     setVolume(k, v) { vol[k] = Math.max(0, Math.min(10, Math.round(v))); localStorage.setItem('majlis.vol', JSON.stringify(vol)); levels(); },

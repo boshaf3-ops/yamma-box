@@ -251,6 +251,7 @@
   const CHARGE = { combo: 0.42, super: 1.15 };
 
   /* ---------- أحداث المحرك ---------- */
+  const say = (m, slot, kind) => A.voice(slot, m.f[slot].id, kind);   // صوت اللاعب نفسه
   function onEvents(m) {
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
@@ -258,12 +259,13 @@
         case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
-        case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name !== 'combo') A.play('swing'); else if (!kit.fire) A.play('beam'); break; }
+        case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name !== 'combo') A.play('swing'); else if (!kit.fire) A.play('beam'); if (e.name !== 'combo' && e.name !== 'super') say(m, e.slot, 'atk'); break; }
         case 'hit': {
           R.spark(S.vfx, m.f[e.slot].x, floor - 120 * sc, e.kd || e.special ? 'bigspark' : 'spark'); if (e.special) {
             const by = 1 - e.slot, kit = KIT[m.f[by].id] || {}, sup = S.move[by] === 'super';
             A.play((sup ? kit.superHit : kit.hit) || 'big'); if (sup && kit.superHitVoice) A.play(kit.superHitVoice);
           } else A.play(e.heavy ? 'heavy' : 'light');
+          say(m, e.slot, 'hurt');
           S.lastDmg = e.dmg; if (m.training) $('#trainInfo').textContent = isTouchDevice() ? `تدريب • آخر إصابة: ${e.dmg}` : `تدريب • آخر إصابة: ${e.dmg} • R إعادة المواقع • Esc قائمة`;
           break;
         }
@@ -271,16 +273,16 @@
         case 'super': { const id = m.f[e.slot].id; superBanner('سوبر • ' + nm(id), COL[id]); S.move[e.slot] = 'super';
           const kit = KIT[id] || {}, ch = kit.superCharge || kit.charge;
           if (ch === 'kame_charge') A.play(ch, { charge: CHARGE.super }); else { A.play('super'); if (ch) A.play(ch); }
-          if (kit.superVoice) A.play(kit.superVoice); break; }
+          if (kit.superVoice) A.play(kit.superVoice); say(m, e.slot, 'big'); break; }
         case 'combo': { const id = m.f[e.slot].id; superBanner('كومبو!', COL[id]); S.move[e.slot] = 'combo';
           const ch = (KIT[id] || {}).charge; if (ch) A.play(ch, ch === 'kame_charge' ? { charge: CHARGE.combo } : null); else A.play('zap');
-          A.play('combo_v'); break; }
+          A.play('combo_v'); say(m, e.slot, 'big'); break; }
         case 'release': { const kit = KIT[m.f[e.slot].id] || {}, fx = e.name === 'super' ? kit.superFire || kit.fire : kit.fire; if (fx) A.play(fx); break; }
         case 'pair': A.play('pair'); break;
         case 'noenergy': A.play('noenergy'); toast('الطاقة أقل من 75%'); break;
         case 'hits': { const el = $('#hits' + (e.slot + 1)); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300); break; }
         case 'jump': case 'dash': A.play('jump'); break; case 'meteor': A.play('zap'); break; case 'land': A.play('land'); break; case 'thud': A.play('thud'); break;
-        case 'ko': banner(e.time ? 'انتهى الوقت' : 'KO!', true); A.play('ko'); if (e.time) A.play('time'); break;
+        case 'ko': banner(e.time ? 'انتهى الوقت' : 'KO!', true); A.play('ko'); if (!e.time) say(m, e.slot, 'die'); if (e.time) A.play('time'); break;
         case 'draw': banner('تعادل!', true); A.play('tie'); break;
         case 'roundwin': { const id = m.f[e.slot].id; banner(`${nm(id)}<small>${e.perfect ? 'فوز مثالي!' : 'يفوز بالجولة'}</small>`, true); A.play('win'); if (e.perfect) A.play('flawless'); break; }
         case 'matchend': S.matchEndTimer = 1.2; break;

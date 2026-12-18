@@ -119,7 +119,7 @@
       const g = ctx.createLinearGradient(0, cy - hgt, 0, cy + hgt); g.addColorStop(0, '#0000'); g.addColorStop(0.3, c1); g.addColorStop(0.5, '#fff'); g.addColorStop(0.7, c1); g.addColorStop(1, '#0000');
       ctx.globalAlpha = Math.min(1, a * 1.6); ctx.fillStyle = g; ctx.fillRect(x0, cy - hgt, len, hgt * 2);
       ctx.beginPath(); ctx.arc(x, cy, hgt * 0.9, 0, 7); ctx.fillStyle = c2; ctx.fill();
-      if (f.hit) { ctx.beginPath(); ctx.arc(tx, cy, hgt * 1.1 * (1 + p), 0, 7); ctx.fillStyle = c2; ctx.globalAlpha = a * 0.7; ctx.fill(); }
+      if (f.hit) { ctx.beginPath(); ctx.arc(f.hx - cam, cy, hgt * 1.1 * (1 + p), 0, 7); ctx.fillStyle = c2; ctx.globalAlpha = a * 0.7; ctx.fill(); }
     } else if (k === 'dash') {
       ctx.globalAlpha = a;
       for (let i = 0; i < 5; i++) { glowLine(ctx, i % 2 ? '#ffd25a' : '#ff6a1f', 7 - i); const yy = cy - 60 + i * 30; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - f.face * (90 + i * 26), yy); ctx.stroke(); }
@@ -151,7 +151,7 @@
       for (let i = 0; i < 3; i++) { glowLine(ctx, i ? '#9fffd8' : '#4dff9a', 9 - i * 2); const px = x + (tx - x) * Math.min(1, p * 2 + 0.2) - dir * i * 30; ctx.beginPath(); ctx.arc(px - dir * 40, cy, 70 + i * 18 + p * 30, dir > 0 ? -1.1 : Math.PI - 1.1 + 2.2 - 2.2, dir > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke(); }
       ctx.shadowBlur = 0;
     } else if (k.startsWith('burst-')) {
-      const c = { orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
+      const c = { wave: '#58e0ff', orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 * a, 0, 7); ctx.fill();
     }
     ctx.restore();
@@ -195,9 +195,22 @@
     const g = ctx.createRadialGradient(x, y, 2, x, y, rad); g.addColorStop(0, c[0]); g.addColorStop(0.4, c[1]); g.addColorStop(1, c[2] + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
     ctx.restore();
   }
+  // كرة طاقة عزوز (مثل الهدوكن): كرة زرقا واضحة بقلب أبيض وحلقات تلف وذيل
+  function wave(ctx, x, y, q) {
+    const pulse = 1 + 0.08 * Math.sin(q.t * 40), r = 50 * pulse;
+    ctx.save(); ctx.translate(x, y); ctx.scale(q.face, 1); ctx.lineCap = 'round';
+    const tail = ctx.createLinearGradient(-230, 0, 0, 0); tail.addColorStop(0, '#1565ff00'); tail.addColorStop(1, '#1565ffd0');
+    ctx.fillStyle = tail; ctx.beginPath(); ctx.moveTo(-230, 0); ctx.quadraticCurveTo(-90, -r * 0.5, 0, -r * 0.85); ctx.lineTo(0, r * 0.85); ctx.quadraticCurveTo(-90, r * 0.5, -230, 0); ctx.fill();
+    for (let i = 0; i < 4; i++) { const yy = (i - 1.5) * 24, len = 55 + 40 * Math.abs(Math.sin(q.t * 23 + i * 1.7)); ctx.strokeStyle = i % 2 ? '#22b8ff' : '#0d5be0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-r * 0.8, yy); ctx.lineTo(-r * 0.8 - len, yy * 1.2); ctx.stroke(); }
+    const g = ctx.createRadialGradient(8, 0, 4, 0, 0, r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.32, '#d8fbff'); g.addColorStop(0.62, '#2fc4ff'); g.addColorStop(0.88, '#1560f0'); g.addColorStop(1, '#0a3aa800');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    for (let i = 0; i < 3; i++) { const an = q.t * 16 + i * 2.1; ctx.strokeStyle = '#0b4fd0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.95, r * 0.4, an, 0.3, 2.4); ctx.stroke(); ctx.strokeStyle = '#e8feff'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    ctx.restore();
+  }
   function drawProj(ctx, q, cam, floorY) {
     const x = q.x - cam, y = floorY - q.y;
     if (q.kind === 'orange') orb(ctx, x, y, q.face, ['#fff3c8', '#ffa23a', '#e8501a'], 36);
+    else if (q.kind === 'wave') wave(ctx, x, y, q);
     else if (q.kind === 'green') orb(ctx, x, y, q.face, ['#f0ffd8', '#7dff4a', '#1ea84a'], 36);
     else if (q.kind === 'glasses') {
       orb(ctx, x, y, q.face, ['#fff3c8', '#ff9a1f', '#e8401a'], 34);
