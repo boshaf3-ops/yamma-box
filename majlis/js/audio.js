@@ -8,7 +8,7 @@
   const HITS = { swing: 0.35, whiff: 0.25, light: 0.6, heavy: 0.85, big: 1, block: 0.55, thud: 0.85, beam: 0.6, zap: 0.55, super: 0.9, jump: 0.3, land: 0.35,
     kame_charge: 0.6, kame_fire: 0.9, zap_fire: 0.7, boom: 1, boom_big: 1, flame: 0.8, iron_throw: 0.7, iron_hit: 0.9, iron_lift: 0.8, iron_slam: 1, robot: 0.45, khaldan_super: 1 };
   // أصوات القوائم والإعلان؛ اللي مو مذكور هنا (كلام المعلّق) قوته 0.9
-  const UI = { move: 0.25, select: 0.5, back: 0.45, pair: 0.3, noenergy: 0.6, vs: 0.9, ko: 1, win: 0.7 };
+  const UI = { move: 0.25, select: 0.5, back: 0.45, pair: 0.3, noenergy: 0.6, vs: 0.9, ko: 1, win: 0.7, clash: 1 };
   // صوت اللاعب: كل لاعب له صوت واحد بالمرة، فالجديد يقطع القديم
   const voices = [null, null], until = [0, 0];
   function voice(slot, who, kind) {

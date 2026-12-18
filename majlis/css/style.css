@@ -191,3 +191,21 @@ html[data-device=phone] #pauseMenu button{font-size:2.8cqw}
 #toast.on{opacity:1}
 
 .screen>header h2{margin:0;font-size:3.4cqw;color:var(--gold)}
+/* مقدمة المباراة: اللاعبين يندفعون من الصوبين ويتصادمون */
+#s-vs{overflow:hidden}
+#s-vs .vside.l{animation:rushL .42s cubic-bezier(.55,0,.9,.45) both}
+#s-vs .vside.r{animation:rushR .42s cubic-bezier(.55,0,.9,.45) both}
+#s-vs .vs{position:relative;z-index:2;animation:slam .35s .4s cubic-bezier(.2,1.6,.4,1) both}
+#s-vs .vsbox{animation:quake .42s .42s linear}
+#s-vs::before{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3;animation:flash .45s .42s ease-out}
+.clash{position:absolute;left:50%;top:42%;width:0;height:0;pointer-events:none}
+.clash s,.clash u{position:absolute;border-radius:50%;opacity:0;text-decoration:none}
+.clash s{left:-30cqw;top:-30cqw;width:60cqw;height:60cqw;background:repeating-conic-gradient(#fff 0 4deg,#ffb52e00 4deg 13deg,#ff7a1a 13deg 15deg,#ff7a1a00 15deg 27deg);-webkit-mask:radial-gradient(closest-side,#000 10%,#0009 45%,#0000);mask:radial-gradient(closest-side,#000 10%,#0009 45%,#0000);animation:burst 1.3s .42s ease-out}
+.clash u{left:-10cqw;top:-10cqw;width:20cqw;height:20cqw;border:1cqw solid #ffe08a;box-shadow:0 0 4cqw #ff9a2e,inset 0 0 4cqw #ff9a2e;animation:wave .6s .42s ease-out}
+@keyframes rushL{from{transform:translateX(-62cqw) skewX(-12deg);opacity:0}30%{opacity:1}}
+@keyframes rushR{from{transform:translateX(62cqw) skewX(12deg);opacity:0}30%{opacity:1}}
+@keyframes slam{from{transform:scale(5);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes quake{0%,100%{translate:0 0}12%{translate:-1.6cqw .8cqw}28%{translate:1.4cqw -.7cqw}44%{translate:-1cqw -.5cqw}60%{translate:.8cqw .5cqw}78%{translate:-.4cqw .2cqw}}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+@keyframes burst{0%{opacity:1;transform:scale(.15) rotate(0)}100%{opacity:0;transform:scale(1.5) rotate(25deg)}}
+@keyframes wave{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(5)}}

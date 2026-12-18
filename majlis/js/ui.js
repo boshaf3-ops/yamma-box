@@ -208,8 +208,9 @@
     [['.l', p1], ['.r', p2]].forEach(([sel, id]) => { const e = vs.querySelector('.vside' + sel); e.querySelector('.bigface').src = `img/chars/${id}_portrait.webp`; e.style.setProperty('--acc', COL[id]); e.querySelector('b').textContent = nm(id); e.querySelector('b').style.color = COL[id]; e.querySelector('i').textContent = nm(id, 'en'); R.addPreview(e.querySelector('canvas'), id); });
     $('#vsStage').textContent = D.stages[stage].ar; $('#vsRound').textContent = mode === 'arcade' ? `الأركيد — المعركة ${S.arcade.idx + 1} من ${S.arcade.opp.length}` : mode === 'training' ? 'وضع التدريب' : mode === 'vs2p' ? 'لاعب ضد لاعب' : 'قتال ضد الكمبيوتر';
     clearTimeout(S.vsT); S.vsOn = true;
-    S.vsT = setTimeout(beginFight, mode === 'training' ? 900 : 2300);
-    A.play('vs');
+    S.vsT = setTimeout(beginFight, mode === 'training' ? 1400 : 3000);
+    // اندفاع من الصوبين، ولحظة التصادم (0.42 ثانية) يطلع صوت الضربة
+    clearTimeout(S.clashT); A.play('swing'); S.clashT = setTimeout(() => { A.play('clash'); A.play('vs'); }, 420);
   }
   $('#s-vs').addEventListener('click', () => { if (S.vsOn) { clearTimeout(S.vsT); beginFight(); } });
   function beginFight() {
@@ -228,7 +229,7 @@
     $('#trainInfo').hidden = !m.training; $('#trainInfo').textContent = isTouchDevice() ? 'تدريب' : 'تدريب • R إعادة المواقع • Esc قائمة'; $('#timer').style.visibility = m.training ? 'hidden' : 'visible';
     $('#hits1').classList.remove('on'); $('#hits2').classList.remove('on');
   }
-  function endMatch() { S.match = null; S.vsOn = false; clearTimeout(S.vsT); $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; S.paused = false; updateTouch(); }
+  function endMatch() { S.match = null; S.vsOn = false; clearTimeout(S.vsT); clearTimeout(S.clashT); $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; S.paused = false; updateTouch(); }
 
   /* ---------- لافتات ---------- */
   function banner(html, hold) {
