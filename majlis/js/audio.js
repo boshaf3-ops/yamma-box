@@ -4,10 +4,12 @@
   const vol = { master: 8, hits: 10, ui: 10 };                       // من 0 إلى 10
   try { Object.assign(vol, JSON.parse(localStorage.getItem('majlis.vol') || '{}')); } catch (e) {}
   const buses = {};
-  const HITS = ['swing', 'whiff', 'light', 'heavy', 'block', 'beam', 'big', 'zap', 'super', 'jump', 'land', 'thud'];
+  const HITS = ['swing', 'whiff', 'light', 'heavy', 'block', 'beam', 'big', 'zap', 'super', 'jump', 'land', 'thud',
+    'kame_charge', 'kame_fire', 'zap_fire', 'boom', 'boom_big', 'flame', 'iron_throw', 'iron_hit', 'iron_lift', 'iron_slam', 'robot'];
   // قوة كل صوت مسجّل؛ الضربات تتغير نبرتها شوي كل مرة عشان ما تتكرر بنفس الشكل
   const SFX = window.MAJLIS_SFX || {}, clips = {};
-  const GAIN = { light: 0.6, heavy: 0.85, big: 1, block: 0.55, thud: 0.85 };
+  const GAIN = { light: 0.6, heavy: 0.85, big: 1, block: 0.55, thud: 0.85,
+    kame_charge: 0.6, kame_fire: 0.9, zap_fire: 0.7, boom: 1, boom_big: 1, flame: 0.8, iron_throw: 0.7, iron_hit: 0.9, iron_lift: 0.8, iron_slam: 1, robot: 0.45 };
   const HIT_SAMPLES = Object.keys(GAIN);
   let lastCombo = 0;
   function load() {
@@ -17,13 +19,20 @@
       if (p && p.catch) p.catch(() => {});
     });
   }
-  function sample(n) {
+  function sample(n, opt) {
     const list = (clips[n] || []).filter(Boolean); if (!list.length) return false;
     if (muted) return true;
     if (n === 'combo_v') { if (ctx.currentTime - lastCombo < 5) return true; lastCombo = ctx.currentTime; }   // ما يكررها كل شوي
     const s = ctx.createBufferSource(), g = ctx.createGain(), hit = HIT_SAMPLES.includes(n);
     s.buffer = list[Math.floor(Math.random() * list.length)]; if (hit) s.playbackRate.value = 0.94 + Math.random() * 0.12;
-    g.gain.value = hit ? GAIN[n] : 0.9; s.connect(g); g.connect(bus); s.start(); return true;
+    g.gain.value = hit ? GAIN[n] : 0.9; s.connect(g); g.connect(bus);
+    if (opt && opt.charge) {   // شحن: النبرة والقوة تطلع لين لحظة الإطلاق
+      const t = ctx.currentTime, d = opt.charge; s.loop = true;
+      s.playbackRate.setValueAtTime(0.8, t); s.playbackRate.linearRampToValueAtTime(1.9, t + d);
+      g.gain.setValueAtTime(GAIN[n] * 0.35, t); g.gain.linearRampToValueAtTime(GAIN[n], t + d * 0.9); g.gain.linearRampToValueAtTime(0.001, t + d + 0.08);
+      s.start(t); s.stop(t + d + 0.1); return true;
+    }
+    s.start(); return true;
   }
   function levels() {
     if (!master) return;
@@ -80,7 +89,7 @@
   };
   window.MajlisAudio = {
     unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); },
-    play(n) { try { if (init()) bus = HITS.includes(n) ? buses.hits : buses.ui; if (!(init() && sample(n))) S[n] && S[n](); } catch (e) {} },
+    play(n, opt) { try { if (init()) bus = HITS.includes(n) ? buses.hits : buses.ui; if (!(init() && sample(n, opt))) S[n] && S[n](); } catch (e) {} },
     volume(k) { return vol[k]; },
     setVolume(k, v) { vol[k] = Math.max(0, Math.min(10, Math.round(v))); localStorage.setItem('majlis.vol', JSON.stringify(vol)); levels(); },
     get muted() { return muted; },

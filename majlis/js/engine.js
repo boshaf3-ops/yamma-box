@@ -245,6 +245,7 @@ class Match {
       return;
     }
     const dist = Math.abs(o.x - f.x);
+    if (k === 0) this.emit('release', { slot: f.slot, name });
     if (r.meteor) {
       // نيزك مستقل: يثبّت موقع الخصم لحظة التوهج وينزل من فوق خلال 0.32 ثانية
       const near = dist <= r.reach;

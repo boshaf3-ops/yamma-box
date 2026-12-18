@@ -95,7 +95,7 @@ js/render.js      الرسم: الإطارات، الساحات، المؤثرا
 js/title.js       بوستر المقدمة
 js/input.js       لوحة المفاتيح + اللمس + يد التحكم
 js/settings.js    التعرف على الجهاز + الصوت + أماكن الأزرار
-js/sfx.js         أصوات مسجّلة CC0: المعلّق (Kenney) والضربات (Independent.nu)
+js/sfx.js         أصوات مسجّلة CC0: المعلّق (Kenney) والضربات (Independent.nu) وأصوات الحركات الخاصة (OpenGameArt)
 js/audio.js       تشغيل الأصوات المسجّلة + أصوات مولّدة بالكود
 js/ui.js          القوائم والتنقل وحلقة اللعب
 img/chars         لكل مقاتل: الحركات + الإصابة والسقوط (_hurt) + الوجه (_portrait)

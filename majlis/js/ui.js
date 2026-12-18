@@ -15,7 +15,7 @@
 
   /* ---------- الحالة ---------- */
   const S = { screen: 'title', step: 'press', titleT0: 0, lockUntil: 0, mode: null, sel: { phase: 'p1', p1: 0, p2: 1, cur: 0 }, stage: 0, stageFocus: 0, match: null, vfx: [], paused: false, backdropStage: 'majlis',
-    arcade: null, diff: localStorage.getItem('majlis.diff') || CFG.difficulty || 'normal', helpFrom: 'menu', usedTouch: false, matchEndTimer: 0, resultShown: false, shownHits: [0, 0], lastDmg: 0 };
+    arcade: null, diff: localStorage.getItem('majlis.diff') || CFG.difficulty || 'normal', helpFrom: 'menu', usedTouch: false, matchEndTimer: 0, resultShown: false, shownHits: [0, 0], lastDmg: 0, move: ['', ''] };
   let focusIdx = 0, focusList = [];
 
   /* ---------- أدوات الشاشات ---------- */
@@ -236,6 +236,20 @@
   }
   function superBanner(text, col) { const b = $('#superBanner'); b.style.setProperty('--acc', col); b.className = ''; void b.offsetWidth; b.textContent = text; b.classList.add('show'); }
 
+  /* ---------- أصوات الحركات الخاصة لكل مقاتل ---------- */
+  // charge: وهو يجمع الطاقة، fire: لحظة الإطلاق، hit: لما تصيب، super*: نفسها للسوبر
+  const WAVE = { charge: 'kame_charge', fire: 'kame_fire', hit: 'boom', superHit: 'boom_big' };
+  const FIRE = { fire: 'flame', superFire: 'flame' };
+  const KIT = {
+    solar: WAVE, rose: WAVE,
+    flash: { fire: 'zap_fire', superFire: 'zap_fire', hit: 'boom', superHit: 'boom_big' },
+    alba: { fire: 'iron_throw', superCharge: 'iron_lift', superFire: 'iron_throw', hit: 'iron_hit', superHit: 'iron_slam' },
+    ai: { charge: 'robot', fire: 'zap_fire', hit: 'boom', superVoice: 'bot_lock', superHit: 'boom_big', superHitVoice: 'bot_done' },
+    gamer: {}, ember: FIRE, gale: FIRE, pixl: { fire: 'flame', superCharge: 'flame' }, feast: FIRE
+  };
+  // مدة الشحن = من بداية الحركة إلى الإطلاق (السوبر يسبقه توقف 0.55 ثانية)
+  const CHARGE = { combo: 0.42, super: 1.15 };
+
   /* ---------- أحداث المحرك ---------- */
   function onEvents(m) {
     const floor = m.stage.floorY, sc = R.scale;
@@ -244,15 +258,24 @@
         case 'round': { const last = m.score[0] === CFG.roundsToWin - 1 && m.score[1] === CFG.roundsToWin - 1; if (m.training) break; banner(last ? 'الجولة الحاسمة' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
-        case 'swing': A.play(e.name === 'combo' ? 'beam' : 'swing'); break;
+        case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name !== 'combo') A.play('swing'); else if (!kit.fire) A.play('beam'); break; }
         case 'hit': {
-          R.spark(S.vfx, m.f[e.slot].x, floor - 120 * sc, e.kd || e.special ? 'bigspark' : 'spark'); A.play(e.special ? 'big' : e.heavy ? 'heavy' : 'light');
+          R.spark(S.vfx, m.f[e.slot].x, floor - 120 * sc, e.kd || e.special ? 'bigspark' : 'spark'); if (e.special) {
+            const by = 1 - e.slot, kit = KIT[m.f[by].id] || {}, sup = S.move[by] === 'super';
+            A.play((sup ? kit.superHit : kit.hit) || 'big'); if (sup && kit.superHitVoice) A.play(kit.superHitVoice);
+          } else A.play(e.heavy ? 'heavy' : 'light');
           S.lastDmg = e.dmg; if (m.training) $('#trainInfo').textContent = isTouchDevice() ? `تدريب • آخر إصابة: ${e.dmg}` : `تدريب • آخر إصابة: ${e.dmg} • R إعادة المواقع • Esc قائمة`;
           break;
         }
         case 'block': R.spark(S.vfx, m.f[e.slot].x, floor - 110 * sc, 'blockspark'); A.play('block'); break;
-        case 'super': { const id = m.f[e.slot].id; superBanner('سوبر • ' + nm(id), COL[id]); A.play('super'); break; }
-        case 'combo': { const id = m.f[e.slot].id; superBanner('كومبو!', COL[id]); A.play('zap'); A.play('combo_v'); break; }
+        case 'super': { const id = m.f[e.slot].id; superBanner('سوبر • ' + nm(id), COL[id]); S.move[e.slot] = 'super';
+          const kit = KIT[id] || {}, ch = kit.superCharge || kit.charge;
+          if (ch === 'kame_charge') A.play(ch, { charge: CHARGE.super }); else { A.play('super'); if (ch) A.play(ch); }
+          if (kit.superVoice) A.play(kit.superVoice); break; }
+        case 'combo': { const id = m.f[e.slot].id; superBanner('كومبو!', COL[id]); S.move[e.slot] = 'combo';
+          const ch = (KIT[id] || {}).charge; if (ch) A.play(ch, ch === 'kame_charge' ? { charge: CHARGE.combo } : null); else A.play('zap');
+          A.play('combo_v'); break; }
+        case 'release': { const kit = KIT[m.f[e.slot].id] || {}, fx = e.name === 'super' ? kit.superFire || kit.fire : kit.fire; if (fx) A.play(fx); break; }
         case 'pair': A.play('pair'); break;
         case 'noenergy': A.play('noenergy'); toast('الطاقة أقل من 75%'); break;
         case 'hits': { const el = $('#hits' + (e.slot + 1)); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300); break; }
