@@ -245,7 +245,7 @@
     flash: { fire: 'zap_fire', superFire: 'zap_fire', hit: 'boom', superHit: 'boom_big' },
     alba: { fire: 'iron_throw', superCharge: 'iron_lift', superFire: 'iron_throw', hit: 'iron_hit', superHit: 'iron_slam' },
     ai: { charge: 'robot', fire: 'zap_fire', hit: 'boom', superVoice: 'bot_lock', superHit: 'boom_big', superHitVoice: 'bot_done' },
-    gamer: {}, ember: FIRE, gale: FIRE, pixl: { fire: 'flame', superCharge: 'flame' }, feast: FIRE
+    gamer: {}, ember: FIRE, gale: FIRE, pixl: { fire: 'flame', superCharge: 'flame' }, feast: { fire: 'flame', superFire: 'khaldan_super' }
   };
   // مدة الشحن = من بداية الحركة إلى الإطلاق (السوبر يسبقه توقف 0.55 ثانية)
   const CHARGE = { combo: 0.42, super: 1.15 };
