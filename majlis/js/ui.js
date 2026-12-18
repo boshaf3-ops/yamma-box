@@ -457,7 +457,7 @@
   addEventListener('touchstart', () => { if (!S.usedTouch) { S.usedTouch = true; updateTouch(); } }, { passive: true });
   function isTouchDevice() { return S.usedTouch || SET.isTouch(); }
   function updateTouch() {
-    const on = S.screen === 'fight' && isTouchDevice() && !S.paused && I.connectedPads().length < (S.mode === 'vs2p' ? 2 : 1); $('#touch').hidden = !on; if (on) SET.applyLayout();
+    const on = S.screen === 'fight' && isTouchDevice() && !S.paused && I.connectedPads().length < (S.mode === 'vs2p' ? 2 : 1); $('#touch').hidden = !on; if (on) SET.applyLayout(); else I.releaseTouch();
     SET.setTouch(isTouchDevice());
     $('#pressAny').textContent = isTouchDevice() ? 'المس الشاشة للبدء' : 'اضغط أي زر للبدء';
     const portrait = innerHeight > innerWidth && isTouchDevice() && !S.rotDismiss; $('#rotate').hidden = !portrait;

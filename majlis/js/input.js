@@ -26,39 +26,47 @@
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => { keysDown.delete(e.code); });
-  addEventListener('blur', () => { keysDown.clear(); for (const k in touch) touch[k] = false; });
+  addEventListener('blur', () => { keysDown.clear(); });
 
-  /* لمس */
+  /* لمس
+     على الآيباد والتلفون ممكن يضيع حدث "رفع الإصبع" (حركة من حركات الجهاز، أو الأزرار تختفي والإصبع عليها) فيعلق الزر.
+     عشان جذي المرجع هو قائمة الأصابع اللي على الشاشة فعلاً (e.touches): أي زر ماله إصبع موجود ينفك مع أول لمسة بعدها. */
   const DIRS = ['left', 'right', 'up', 'down'];
-  function bindDpad(root) {   // الأسهم بالسحب: الإصبع ينتقل من سهم لسهم بدون ما ينرفع
-    const keys = DIRS.map(k => root.querySelector(`button[data-k="${k}"]`)).filter(Boolean);
-    const now = new Map();   // لكل إصبع: السهم اللي عليه الحين
-    const far = (b, e) => { const r = b.getBoundingClientRect(); return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); };
-    const press = (id, b) => { now.set(id, b); touch[b.dataset.k] = true; edge[0][b.dataset.k] = true; b.classList.add('on'); };
-    const lift = id => { const b = now.get(id); if (!b) return; now.delete(id); if (![...now.values()].includes(b)) { touch[b.dataset.k] = false; b.classList.remove('on'); } };
-    keys.forEach(origin => {
-      origin.addEventListener('pointerdown', e => { e.preventDefault(); try { origin.setPointerCapture(e.pointerId); } catch (_) {} lift(e.pointerId); press(e.pointerId, origin); });
-      origin.addEventListener('pointermove', e => {
-        const cur = now.get(e.pointerId); if (!cur) return;
-        let best = cur, d = far(cur, e) * 0.85;   // هامش بسيط عشان ما يتذبذب بين سهمين
-        keys.forEach(b => { const x = far(b, e); if (b !== cur && x < d) { d = x; best = b; } });
-        if (best !== cur) { lift(e.pointerId); press(e.pointerId, best); }
-      });
-      const off = e => { e.preventDefault(); lift(e.pointerId); };
-      origin.addEventListener('pointerup', off); origin.addEventListener('pointercancel', off); origin.addEventListener('lostpointercapture', off);
-      origin.addEventListener('contextmenu', e => e.preventDefault());
-    });
-    addEventListener('blur', () => { [...now.keys()].forEach(lift); });
+  const CLASH = { left: ['right', 'down'], right: ['left', 'down'], up: ['down'], down: ['up'] };
+  const owner = new Map();   // لكل إصبع: الزر اللي ضاغطه
+  const sync = b => { const on = [...owner.values()].includes(b); touch[b.dataset.k] = on; b.classList.toggle('on', on); };
+  const lift = id => { const b = owner.get(id); if (!b) return; owner.delete(id); sync(b); };
+  const releaseTouch = () => { [...owner.keys()].forEach(lift); };
+  function press(id, b) {
+    const k = b.dataset.k, clash = CLASH[k] || [];
+    lift(id);
+    // ضغطة جديدة على نفس الزر أو على سهم يعاكسه تفك أي ضغطة قديمة عالقة
+    for (const [i, x] of [...owner]) if (x === b || clash.includes(x.dataset.k)) lift(i);
+    owner.set(id, b); edge[0][k] = true; sync(b);
   }
   function bindTouch(root) {
-    bindDpad(root);
-    root.querySelectorAll('button[data-k]').forEach(b => {
-      const k = b.dataset.k; if (DIRS.includes(k)) return;
-      const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} touch[k] = true; edge[0][k] = true; b.classList.add('on'); };
-      const off = e => { e.preventDefault(); touch[k] = false; b.classList.remove('on'); };
-      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
-      b.addEventListener('contextmenu', e => e.preventDefault());
-    });
+    const arrows = DIRS.map(k => root.querySelector(`button[data-k="${k}"]`)).filter(Boolean);
+    const far = (b, x, y) => { const r = b.getBoundingClientRect(); return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); };
+    function move(id, x, y) {   // الأسهم بالسحب: الإصبع ينتقل من سهم لسهم بدون ما ينرفع
+      const cur = owner.get(id); if (!cur || !arrows.includes(cur)) return;
+      let best = cur, d = far(cur, x, y) * 0.85;   // هامش بسيط عشان ما يتذبذب بين سهمين
+      arrows.forEach(b => { const v = far(b, x, y); if (b !== cur && v < d) { d = v; best = b; } });
+      if (best !== cur) press(id, best);
+    }
+    const buttonAt = t => { const b = t && t.closest && t.closest('button[data-k]'); return b && root.contains(b) ? b : null; };
+    const reconcile = e => { const live = new Set([...e.touches].map(t => 't' + t.identifier)); for (const id of [...owner.keys()]) if (id !== 'mouse' && !live.has(id)) lift(id); };
+    const on = (type, fn) => document.addEventListener(type, fn, { capture: true, passive: false });
+    on('touchstart', e => { reconcile(e); for (const t of e.changedTouches) { const id = 't' + t.identifier, b = buttonAt(t.target); lift(id); if (b) { e.preventDefault(); press(id, b); } } });
+    on('touchmove', e => { reconcile(e); for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY); });
+    const end = e => { for (const t of e.changedTouches) lift('t' + t.identifier); reconcile(e); };
+    on('touchend', end); on('touchcancel', end);
+    // الماوس (الكمبيوتر)
+    root.addEventListener('pointerdown', e => { const b = buttonAt(e.target); if (b && e.pointerType === 'mouse') { e.preventDefault(); press('mouse', b); } });
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && owner.has('mouse')) { if (e.buttons) move('mouse', e.clientX, e.clientY); else lift('mouse'); } });
+    addEventListener('pointerup', e => { if (e.pointerType === 'mouse') lift('mouse'); });
+    root.addEventListener('contextmenu', e => e.preventDefault());
+    ['blur', 'pagehide', 'orientationchange'].forEach(t => addEventListener(t, releaseTouch));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseTouch(); });
   }
 
   /* يد التحكم */
@@ -107,7 +115,7 @@
   function anyPadStart() { for (const i of connectedPads()) { const s = padState(i); if (s && s.start) return true; } return false; }
 
   window.MajlisInput = {
-    poll, menuPad, bindTouch, anyPadStart, anyPadButton, connectedPads,
+    poll, menuPad, bindTouch, releaseTouch, anyPadStart, anyPadButton, connectedPads,
     setTwoPlayers(v) { twoPlayers = !!v; edge[0] = {}; edge[1] = {}; },
     get twoPlayers() { return twoPlayers; },
     clear() { edge[0] = {}; edge[1] = {}; prev[0] = {}; prev[1] = {}; },
