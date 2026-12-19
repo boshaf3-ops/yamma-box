@@ -5,7 +5,7 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORLD = 1664, VIEW = 1280, STEP = 1 / 60;
 const MAX_GAP = 1000, EDGE = 140;   // أبعد مسافة بين المقاتلين، وأقل بُعد عن حافة الشاشة (محد يطلع برا الصورة)
-const COMBO_PAIRS = 2;
+const COMBO_WINDOW = 0.8;   // المهلة بين □ و ✕ عشان يطلع الكومبو
 const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pleft', 'pright'];
 
 /* ---------- الضربات العادية (الأزمنة من ملف Animation Bible) ---------- */
@@ -101,7 +101,7 @@ class Fighter {
     this.state = 'idle'; this.t = 0;           // t = زمن داخل الحالة
     this.action = null; this.stun = 0; this.guard = false; this.invuln = 0;
     this.flash = 0; this.rot = 0; this.buffer = null; this.hits = 0; this.hitTimer = 0;
-    this.pairs = 0; this.lastPair = -9; this.pending = null; this.walkDir = 0;
+    this.pending = null; this.walkDir = 0;
     this.airAtk = null; this.jumpVx = 0; this.comboShown = 0;
     this.animT = 0; this.chain = 0; this.hard = false; this.guardT = 0; this.tapDir = 0; this.tapT = -9;
     this.power = 1; this.tough = 1;
@@ -182,27 +182,20 @@ class Match {
     return true;
   }
 
-  /* منطق الأزرار ✕ ○ (كومبو 3 أزواج) + □ + △ */
+  /* منطق الأزرار: ✕ و ○ رفسة (مع تحت = رفسة أرضية) | □ بوكس (مع تحت = بوكس قوي) | △ سوبر | □ بعدها ✕ كومبو | النط لفوق */
   handlePress(f, inp) {
     if (this.freeze > 0) return;
     if (inp.pcombo) { this.begin(f, 'combo', true); return; }
     if (inp.ptriangle) { this.begin(f, 'super', true); return; }
-    // ✕ نط (مثل السهم فوق) | □ بوكس (مع تحت = بوكس قوي) | ○ رجل (مع تحت = رفسة أرضية) | △ سوبر
-    if (inp.pup || inp.pcross) { const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
+    if (inp.pup) { const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
     const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
-    // الكومبو العادي: □ بعدها ○، مرتين ورا بعض
-    if (f.pairs && this.now - f.lastPair > 1.65) { f.pairs = 0; f.pending = null; }
     if (inp.psquare) f.pending = this.now;
-    if (inp.pcircle && f.pending != null) {
-      const ok = this.now - f.pending <= 0.8; f.pending = null;
-      if (ok) {
-        f.pairs++; f.lastPair = this.now;
-        if (f.pairs >= COMBO_PAIRS) { f.pairs = 0; this.begin(f, 'combo', true); return; }
-        this.emit('pair', { slot: f.slot, n: f.pairs });
-      }
+    if (inp.pcross && f.pending != null) {
+      const ok = this.now - f.pending <= COMBO_WINDOW && !f.air; f.pending = null;
+      if (ok) { this.begin(f, 'combo', true); return; }
     }
     if (inp.psquare) press(inp.down ? 'heavy' : 'light');
-    if (inp.pcircle) press(inp.down ? 'low' : 'kick');
+    if (inp.pcircle || inp.pcross) press(inp.down ? 'low' : 'kick');
   }
 
   /* ---------- الإصابات ---------- */
@@ -432,7 +425,7 @@ class Match {
       case 'hit': case 'blockstun': {
         f.stun -= dt; if (f.state === 'blockstun') f.guardT += dt; this.applyVx(f, dt, 10);
         if (f.state === 'blockstun' && inp.down) f.guard = true;
-        if (f.human && f.state === 'hit') { const b = inp.pcross || inp.pup ? 'jump' : inp.pcircle ? (inp.down ? 'low' : 'kick') : inp.psquare ? (inp.down ? 'heavy' : 'light') : null; if (b) f.buffer = { name: b, t: 0.25, dir: (inp.right ? 1 : 0) - (inp.left ? 1 : 0) }; }
+        if (f.human && f.state === 'hit') { const b = inp.pup ? 'jump' : inp.pcircle || inp.pcross ? (inp.down ? 'low' : 'kick') : inp.psquare ? (inp.down ? 'heavy' : 'light') : null; if (b) f.buffer = { name: b, t: 0.25, dir: (inp.right ? 1 : 0) - (inp.left ? 1 : 0) }; }
         if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; if (f.buffer) { const b = f.buffer; f.buffer = null; if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name); } }
         break;
       }

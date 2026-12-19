@@ -182,6 +182,10 @@ kbd{display:inline-block;min-width:1.6em;padding:0 .4em;margin:0 .1em;border-rad
 #touch .dpad,#touch .acts{display:contents}
 #touch button,.tb{pointer-events:auto;position:absolute;border-radius:50%;font-weight:900;color:#fff;background:#10183acc;border:.35vmin solid #ffffff88;box-shadow:0 0 1.5vmin #0008;touch-action:none;opacity:var(--op,.55);padding:0;-webkit-touch-callout:none}
 #touch button.on{background:#ffd25acc;color:#3a1b00;opacity:1;transform:scale(.94)}
+/* الأنالوج: قاعدة دائرية وعليها عصا تتحرك مع الإصبع */
+#touch .stick,.tb.stick{background:radial-gradient(circle,#10183a66 55%,#10183acc 100%);border-color:#ffd25a99}
+#touch .stick.on{background:radial-gradient(circle,#ffd25a22 55%,#ffd25a55 100%);color:#fff;transform:none}
+.stick i{position:absolute;left:27%;top:27%;width:46%;height:46%;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff8,#ffd25a 45%,#c97a12);border:.35vmin solid #fff7;box-shadow:0 .6vmin 1.6vmin #000a}
 #touch .tri,.tb.tri{border-color:#6ff0b0}#touch .sq,.tb.sq{border-color:#ff8fd0}#touch .ci,.tb.ci{border-color:#ff7a7a}#touch .cr,.tb.cr{border-color:#7ab8ff}
 #editor{position:fixed;inset:0;z-index:50;background:#0b1130 center/cover no-repeat;touch-action:none}
 .tb{cursor:grab}.tb.sel{opacity:1;outline:3px dashed var(--gold);outline-offset:3px}

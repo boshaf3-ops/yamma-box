@@ -21,14 +21,14 @@
       <div class="top"><img class="face" id="face1" alt=""><div class="nm"><b id="name1"></b><small id="tag1">P1</small></div><div class="pips" id="pips1"></div></div>
       <div class="bar hp"><i id="hp1"></i><u id="hpghost1"></u></div>
       <div class="bar en"><i id="en1"></i><s></s><em id="sup1">سوبر</em></div>
-      <div class="combo" id="cm1"><span></span><span></span></div>
+      <div class="combo" id="cm1"><span></span></div>
     </div>
     <div id="timer">99</div>
     <div class="side r" id="hud2">
       <div class="top"><img class="face" id="face2" alt=""><div class="nm"><b id="name2"></b><small id="tag2">CPU</small></div><div class="pips" id="pips2"></div></div>
       <div class="bar hp"><i id="hp2"></i><u id="hpghost2"></u></div>
       <div class="bar en"><i id="en2"></i><s></s><em id="sup2">سوبر</em></div>
-      <div class="combo" id="cm2"><span></span><span></span></div>
+      <div class="combo" id="cm2"><span></span></div>
     </div>
     <div id="hits1" class="hits"></div><div id="hits2" class="hits r"></div>
     <div id="trainInfo" hidden></div>
@@ -126,7 +126,7 @@
         <h3>التحكم</h3>
         <p id="devLine"></p>
         <button class="primary" id="layoutBtn">تعديل أماكن الأزرار</button>
-        <p class="hint">صغّر وكبّر وحرّك الأسهم و✕ ○ □ △ على كيفك، وتنحفظ على هالجهاز.</p>
+        <p class="hint">صغّر وكبّر وحرّك الأنالوج و✕ ○ □ △ على كيفك، وتنحفظ على هالجهاز.</p>
         <div class="keys" id="keysInfo"></div>
       </section>
     </div>
@@ -135,16 +135,13 @@
   <!-- ===== أزرار اللمس ===== -->
   <div id="touch" hidden>
     <div class="dpad">
-      <button data-k="up" aria-label="قفز">▲</button>
-      <button data-k="left" aria-label="يسار">◀</button>
-      <button data-k="right" aria-label="يمين">▶</button>
-      <button data-k="down" aria-label="دفاع">▼</button>
+      <button data-k="stick" class="stick" aria-label="الأنالوج"><i></i></button>
     </div>
     <div class="acts">
       <button data-k="triangle" class="tri" aria-label="سوبر">△</button>
       <button data-k="square" class="sq" aria-label="بوكس">□</button>
       <button data-k="circle" class="ci" aria-label="رفسة">○</button>
-      <button data-k="cross" class="cr" aria-label="نط">✕</button>
+      <button data-k="cross" class="cr" aria-label="رفسة">✕</button>
     </div>
   </div>
   <!-- ===== تعديل أماكن الأزرار ===== -->

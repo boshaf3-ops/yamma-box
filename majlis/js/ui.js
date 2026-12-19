@@ -416,7 +416,7 @@
       $('#hp' + n).style.width = Math.max(0, f.hp) + '%'; $('#hpghost' + n).style.width = Math.max(0, f.hp) + '%';
       const en = $('#en' + n); en.style.width = f.energy + '%'; en.parentElement.classList.toggle('full', f.energy >= CFG.superCost);
       const sp = $('#pips' + n).children; for (let k = 0; k < sp.length; k++) sp[k].classList.toggle('on', k < m.score[i]);
-      const cm = $('#cm' + n).children; for (let k = 0; k < cm.length; k++) cm[k].classList.toggle('on', f.pairs > k && m.now - f.lastPair < 1.65);
+      const cm = $('#cm' + n).children; for (let k = 0; k < cm.length; k++) cm[k].classList.toggle('on', f.pending != null && m.now - f.pending <= 0.8);
     });
     const t = Math.ceil(m.time); const te = $('#timer'); if (te.textContent != t) te.textContent = t; te.classList.toggle('low', t <= 10 && m.phase === 'fight');
   }
@@ -463,34 +463,33 @@
     const k = I.KEYMAP;
     $('#helpBody').innerHTML = `
     <section><h3>الأزرار الأربعة</h3><table>
-      <tr><td>✕ نط</td><td>مع ◀ ▶ ينط بالاتجاه</td></tr>
       <tr><td>□ بوكس</td><td>سريع — يبني الطاقة. مع ▼ = بوكس قوي</td></tr>
-      <tr><td>○ ضربة رجل</td><td>مدى أطول. مع ▼ = رفسة أرضية</td></tr>
+      <tr><td>✕ أو ○ رفسة</td><td>مدى أطول. مع ▼ = رفسة أرضية</td></tr>
       <tr><td>△ سوبر</td><td>تحتاج طاقة 75% (تستهلكها)</td></tr>
-      <tr><td>□ ○ □ ○</td><td><b>الكومبو العادي</b> (مربع بعدها دائرة، مرتين)</td></tr>
+      <tr><td>□ ✕</td><td><b>الكومبو العادي</b> (مربع وبعدها إكس)</td></tr>
       <tr><td>الطيحة</td><td>5 ضربات متتالية أو آخر إصابة بالكومبو والسوبر</td></tr></table></section>
     <section><h3>الحركة</h3><table>
       <tr><td>◀ ▶</td><td>مشي. <b>نقرتين للأمام = ركض</b>، نقرتين للخلف = نطّة ورا</td></tr>
-      <tr><td>▲ أو ✕</td><td>قفز. □ أو ○ بالهواء = ضربة جوية</td></tr>
+      <tr><td>▲ لفوق</td><td>قفز (ومع ◀ ▶ ينط بالاتجاه). □ أو ✕ أو ○ بالهواء = ضربة جوية</td></tr>
       <tr><td>▼</td><td>انحناء ودفاع (الضرر يصير الربع)</td></tr>
       <tr><td>◀ للخلف</td><td>وهو يهاجمك = دفاع واقف</td></tr>
       <tr><td>انتبه</td><td>البرق الأرضي: اقفز. الشهاب: تحرّك من مكانك. <b>لهيب خالدن: اقفز أو نزّل راسك ▼</b></td></tr></table></section>
     ${isTouchDevice() ? `<section><h3>اللعب باللمس</h3><table>
-      <tr><td>يسار الشاشة</td><td>الأسهم ◀ ▲ ▶ ▼ — اسحب إصبعك بينها بدون ما ترفعه</td></tr>
+      <tr><td>يسار الشاشة</td><td>الأنالوج: حط إصبعك ولفّه لأي اتجاه. لفوق = نط، لتحت = دفاع</td></tr>
       <tr><td>يمين الشاشة</td><td>✕ ○ □ △</td></tr>
       <tr><td>أماكن الأزرار</td><td>من <b>الإعدادات</b> ← تعديل أماكن الأزرار</td></tr></table></section>` : `
     <section><h3>لوحة المفاتيح — لاعب واحد</h3><table>
       <tr><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></td><td>الحركة</td></tr>
-      <tr><td><kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td><td>نط، ضربة رجل، بوكس، سوبر</td></tr>
+      <tr><td><kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td><td>رفسة، رفسة، بوكس، سوبر (النط بالسهم ↑)</td></tr>
       <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>A</kbd> <kbd>S</kbd></td><td>نفس الأزرار بالترتيب</td></tr>
       <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>إيقاف مؤقت</td></tr>
       <tr><td><kbd>R</kbd></td><td>إعادة المواقع (في التدريب)</td></tr></table></section>
     <section><h3>لاعبان على جهاز واحد</h3><table>
       <tr><td>اللاعب 1</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حركة • <kbd>F</kbd> ✕ <kbd>G</kbd> ○ <kbd>H</kbd> □ <kbd>T</kbd> △</td></tr>
       <tr><td>اللاعب 2</td><td>الأسهم حركة • <kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td></tr>
-      <tr><td>يد التحكم</td><td>اليد الأولى = لاعب 1 والثانية = لاعب 2 (✕ ○ □ △ و D-pad أو العصا)</td></tr>
+      <tr><td>يد التحكم</td><td>اليد الأولى = لاعب 1 والثانية = لاعب 2 (✕ ○ □ △ والأنالوج أو الأسهم)</td></tr>
       <tr><td>اختيار المقاتلين</td><td>كل لاعب يختار بيده بنفس الوقت، و✕ يثبّت و○ يلغي. ما يتكرر المقاتل</td></tr>
-      <tr><td>الجوال</td><td>أزرار اللمس على الشاشة: يسار الاتجاهات، يمين ✕ ○ □ △</td></tr></table></section>`}
+      <tr><td>الجوال</td><td>أزرار اللمس على الشاشة: يسار الأنالوج، يمين ✕ ○ □ △</td></tr></table></section>`}
       <section><h3>الموسيقى</h3><p>أغنية الواجهة: «Arcade Title» من wyver9 (رخصة CC BY-SA 3.0) — OpenGameArt.<br>أغاني الزعيم الأخير: «Boss Battle #3» من nene و«8bit Action Boss Battle» من MintoDog (CC0).</p></section>`;
   }
 
@@ -513,7 +512,7 @@
   }
   $('#rotateX').addEventListener('click', () => { S.rotDismiss = true; updateTouch(); });
   addEventListener('resize', updateTouch);
-  addEventListener('gamepadconnected', () => { toast(`🎮 تم توصيل يد التحكم ${I.connectedPads().length}`); updateTouch(); updateDuo(); });
+  addEventListener('gamepadconnected', () => { const n = I.connectedPads().length; toast(n >= 2 && S.screen === 'title' ? '🎮 يدين تحكم متصلة — من «لعبة جديدة» اختاروا «لعب ثنائي»' : `🎮 تم توصيل يد التحكم ${n}`, n >= 2 ? 3600 : undefined); updateTouch(); updateDuo(); });
   addEventListener('gamepaddisconnected', () => { toast('🎮 انفصلت يد التحكم'); updateTouch(); updateDuo(); });
   $('#touch').addEventListener('contextmenu', e => e.preventDefault());
 

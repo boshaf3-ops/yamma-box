@@ -15,18 +15,19 @@
   html.dataset.device = device;
 
   /* ---------- أماكن الأزرار ---------- */
-  const KEYS = ['up', 'left', 'right', 'down', 'triangle', 'square', 'circle', 'cross'];
+  const KEYS = ['stick', 'triangle', 'square', 'circle', 'cross'];
+  const UNIT = { stick: 2.4 };   // الأنالوج أكبر من باقي الأزرار
   const FADES = [0.3, 0.55, 0.75, 0.95];
   let saved = { land: {}, port: {}, op: 0.55 };
   try { Object.assign(saved, JSON.parse(localStorage.getItem('majlis.touch') || '{}')); } catch (e) {}
   const orient = (W, H) => W >= H ? 'land' : 'port';
 
-  /* الترتيب الأصلي حسب حجم الشاشة: الأسهم يسار، والضربات يمين */
+  /* الترتيب الأصلي حسب حجم الشاشة: الأنالوج يسار، والضربات يمين */
   function defaults(W, H) {
     const b = W >= H ? Math.min(W * 0.115, H * 0.19, 120) : Math.min(W * 0.15, H * 0.09, 120);
     const x0 = W * 0.012, y0 = H - H * 0.015 - 3 * b, x1 = W - W * 0.012 - 2.6 * b, y1 = H - H * 0.015 - 2.6 * b;
     const P = {
-      up: [x0 + 1.5 * b, y0 + 0.5 * b], down: [x0 + 1.5 * b, y0 + 2.5 * b], left: [x0 + 0.5 * b, y0 + 1.5 * b], right: [x0 + 2.5 * b, y0 + 1.5 * b],
+      stick: [x0 + 1.6 * b, y0 + 1.6 * b],
       triangle: [x1 + 1.3 * b, y1 + 0.5 * b], square: [x1 + 0.5 * b, y1 + 1.3 * b], circle: [x1 + 2.1 * b, y1 + 1.3 * b], cross: [x1 + 1.3 * b, y1 + 2.1 * b]
     };
     const out = {}; KEYS.forEach(k => out[k] = { x: P[k][0] / W, y: P[k][1] / H, s: 1 });
@@ -38,7 +39,7 @@
     const d = defaults(W, H), o = orient(W, H), mine = layout[o] || {};
     KEYS.forEach(k => {
       const el = box.querySelector(`[${attr}="${k}"]`); if (!el) return;
-      const it = mine[k] || d.items[k], size = d.b * it.s;
+      const it = mine[k] || d.items[k], size = d.b * (UNIT[k] || 1) * it.s;
       const cx = clamp(it.x * W, size / 2, W - size / 2), cy = clamp(it.y * H, size / 2, H - size / 2);
       el.style.left = (cx - size / 2) + 'px'; el.style.top = (cy - size / 2) + 'px';
       el.style.width = el.style.height = size + 'px'; el.style.fontSize = size * 0.42 + 'px';
@@ -61,14 +62,14 @@
     if (pads) pads.remove();
     pads = document.createElement('div'); pads.className = 'pads'; ed.appendChild(pads);
     $$('#touch button[data-k]').forEach(src => {
-      const b = document.createElement('button'); b.className = 'tb ' + src.className.replace('on', ''); b.textContent = src.textContent; b.dataset.e = src.dataset.k;
+      const b = document.createElement('button'); b.className = 'tb ' + src.className.replace('on', ''); b.innerHTML = src.innerHTML; b.dataset.e = src.dataset.k;
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
         sel = b.dataset.e; const r = b.getBoundingClientRect(); drag = { id: e.pointerId, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2) }; render();
       });
       b.addEventListener('pointermove', e => {
         if (!drag || drag.id !== e.pointerId || sel !== b.dataset.e) return;
-        const r = pads.getBoundingClientRect(), it = item(sel), half = geo.d.b * it.s / 2;
+        const r = pads.getBoundingClientRect(), it = item(sel), half = geo.d.b * (UNIT[sel] || 1) * it.s / 2;
         it.x = clamp(e.clientX - drag.dx - r.left, half, r.width - half) / r.width;
         it.y = clamp(e.clientY - drag.dy - r.top, half, r.height - half) / r.height; render();
       });
@@ -101,7 +102,7 @@
     const t = html.dataset.input === 'touch';
     $('#devLine').textContent = 'الجهاز: ' + NAMES[device] + (t ? ' — التحكم باللمس' : ' — التحكم بالكيبورد أو يد التحكم');
     $('#layoutBtn').textContent = t ? 'تعديل أماكن الأزرار' : 'معاينة أزرار الجوال';
-    $('#keysInfo').innerHTML = t ? '' : '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> حركة &nbsp; <kbd>J</kbd>✕ نط <kbd>K</kbd>○ رجل <kbd>L</kbd>□ بوكس <kbd>I</kbd>△ سوبر';
+    $('#keysInfo').innerHTML = t ? '' : '<kbd>←</kbd><kbd>→</kbd><kbd>↓</kbd> حركة <kbd>↑</kbd> نط &nbsp; <kbd>J</kbd><kbd>K</kbd> رفسة <kbd>L</kbd> بوكس <kbd>I</kbd> سوبر &nbsp; <kbd>L</kbd> ثم <kbd>J</kbd> كومبو';
   }
   $('#muteBtn').addEventListener('click', () => { A.unlock(); A.setMuted(!A.muted); A.play('select'); refresh(); });
   $$('#s-settings [data-vol] [data-d]').forEach(b => b.addEventListener('click', () => {

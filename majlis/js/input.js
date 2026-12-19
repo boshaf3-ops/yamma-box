@@ -1,5 +1,5 @@
 /* الإدخال: لوحة المفاتيح + لمس متعدد + يد التحكم → نفس شكل الإدخال لكل مقاتل
-   ✕ نط | □ بوكس | ○ رفسة | △ سوبر | □ ○ □ ○ الكومبو العادي
+   ✕ و ○ رفسة | □ بوكس | △ سوبر | □ بعدها ✕ الكومبو | النط: الأنالوج (أو السهم) لفوق
    لوحة المفاتيح: J أو Z = ✕ ، K أو X = ○ ، L أو A = □ ، I أو S = △ */
 (function () {
   const BTN = ['left', 'right', 'up', 'down', 'cross', 'circle', 'square', 'triangle'];
@@ -28,52 +28,102 @@
   addEventListener('keyup', e => { keysDown.delete(e.code); });
   addEventListener('blur', () => { keysDown.clear(); });
 
+  /* الأنالوج: يحوّل ميلان العصا (من -1 إلى 1) لثمان اتجاهات. النط يحتاج ميلان واضح لفوق عشان ما ينط بالغلط وانت تمشي،
+     وفيه هامش بين التشغيل والإطفاء عشان ما يتذبذب. */
+  function dirsOf(x, y, was) {
+    const m = Math.hypot(x, y), any = was.left || was.right || was.up || was.down;
+    if (m < (any ? 0.22 : 0.3)) return { left: false, right: false, up: false, down: false };
+    const ux = x / m, uy = y / m;
+    return {
+      left: ux < -(was.left ? 0.3 : 0.38), right: ux > (was.right ? 0.3 : 0.38),
+      up: m > (was.up ? 0.35 : 0.45) && uy < -(was.up ? 0.5 : 0.62), down: uy > (was.down ? 0.4 : 0.5)
+    };
+  }
+
   /* لمس
      على الآيباد والتلفون ممكن يضيع حدث "رفع الإصبع" (حركة من حركات الجهاز، أو الأزرار تختفي والإصبع عليها) فيعلق الزر.
-     عشان جذي المرجع هو قائمة الأصابع اللي على الشاشة فعلاً (e.touches): أي زر ماله إصبع موجود ينفك مع أول لمسة بعدها. */
+     عشان جذي المرجع هو قائمة الأصابع اللي على الشاشة فعلاً (e.touches): أي زر أو أنالوج ماله إصبع موجود ينفك مع أول لمسة بعدها،
+     وإذا ما بقى ولا إصبع على الشاشة ننفك كل شي. */
   const DIRS = ['left', 'right', 'up', 'down'];
-  const CLASH = { left: ['right', 'down'], right: ['left', 'down'], up: ['down'], down: ['up'] };
   const owner = new Map();   // لكل إصبع: الزر اللي ضاغطه
   const sync = b => { const on = [...owner.values()].includes(b); touch[b.dataset.k] = on; b.classList.toggle('on', on); };
   const lift = id => { const b = owner.get(id); if (!b) return; owner.delete(id); sync(b); };
-  const releaseTouch = () => { [...owner.keys()].forEach(lift); };
+  const stick = { id: null, el: null, knob: null, x: 0, y: 0, hx: 0, hy: 0, r: 1, d: {} };
+  function stickSet(d) {
+    for (const k of DIRS) { if (d[k] && !stick.d[k]) edge[0][k] = true; touch[k] = !!d[k]; }
+    stick.d = d;
+  }
+  function stickEnd() {
+    if (stick.id === null) return;
+    stick.id = null; stickSet({}); stick.el.classList.remove('on'); stick.el.style.translate = ''; stick.knob.style.translate = '';
+  }
+  function stickMove(x, y) {
+    let dx = x - stick.x, dy = y - stick.y; const d = Math.hypot(dx, dy);
+    if (d > stick.r) {   // القاعدة تلحق الإصبع، عشان تغيّر الاتجاه بسرعة بدون ما تلف مسافة طويلة
+      const k = 1 - stick.r / d; stick.x += dx * k; stick.y += dy * k; dx = x - stick.x; dy = y - stick.y;
+    }
+    stick.el.style.translate = `${stick.x - stick.hx}px ${stick.y - stick.hy}px`;
+    stick.knob.style.translate = `${dx * 0.62}px ${dy * 0.62}px`;
+    stickSet(dirsOf(dx / stick.r, dy / stick.r, stick.d));
+  }
+  function stickStart(id, x, y) {
+    stickEnd();
+    stick.el.style.translate = '';
+    const r = stick.el.getBoundingClientRect(); stick.hx = r.left + r.width / 2; stick.hy = r.top + r.height / 2; stick.r = r.width / 2 || 1;
+    // لمست الأنالوج نفسه: مركزه مكانه. لمست مكان ثاني بيسار الشاشة: يجي تحت إصبعك
+    const near = Math.hypot(x - stick.hx, y - stick.hy) <= stick.r * 1.15;
+    stick.x = near ? stick.hx : x; stick.y = near ? stick.hy : y; stick.id = id; stick.el.classList.add('on');
+    stickMove(x, y);
+  }
+  const releaseTouch = () => { [...owner.keys()].forEach(lift); stickEnd(); };
   function press(id, b) {
-    const k = b.dataset.k, clash = CLASH[k] || [];
     lift(id);
-    // ضغطة جديدة على نفس الزر أو على سهم يعاكسه تفك أي ضغطة قديمة عالقة
-    for (const [i, x] of [...owner]) if (x === b || clash.includes(x.dataset.k)) lift(i);
-    owner.set(id, b); edge[0][k] = true; sync(b);
+    // ضغطة جديدة على نفس الزر تفك أي ضغطة قديمة عالقة
+    for (const [i, x] of [...owner]) if (x === b) lift(i);
+    owner.set(id, b); edge[0][b.dataset.k] = true; sync(b);
   }
   function bindTouch(root) {
-    const arrows = DIRS.map(k => root.querySelector(`button[data-k="${k}"]`)).filter(Boolean);
-    const far = (b, x, y) => { const r = b.getBoundingClientRect(); return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); };
-    function move(id, x, y) {   // الأسهم بالسحب: الإصبع ينتقل من سهم لسهم بدون ما ينرفع
-      const cur = owner.get(id); if (!cur || !arrows.includes(cur)) return;
-      let best = cur, d = far(cur, x, y) * 0.85;   // هامش بسيط عشان ما يتذبذب بين سهمين
-      arrows.forEach(b => { const v = far(b, x, y); if (b !== cur && v < d) { d = v; best = b; } });
-      if (best !== cur) press(id, best);
-    }
+    stick.el = root.querySelector('[data-k="stick"]'); stick.knob = stick.el.querySelector('i');
     const buttonAt = t => { const b = t && t.closest && t.closest('button[data-k]'); return b && root.contains(b) ? b : null; };
-    const reconcile = e => { const live = new Set([...e.touches].map(t => 't' + t.identifier)); for (const id of [...owner.keys()]) if (id !== 'mouse' && !live.has(id)) lift(id); };
+    // منطقة الأنالوج: الأنالوج نفسه، أو أي مكان فاضي بيسار الشاشة تحت أشرطة الصحة
+    const stickZone = (t, x, y) => !root.hidden && (buttonAt(t) === stick.el || (!(t.closest && t.closest('button, input, a')) && x < innerWidth * 0.46 && y > innerHeight * 0.26));
+    function down(id, target, x, y) {
+      if (stickZone(target, x, y)) { stickStart(id, x, y); return true; }
+      const b = buttonAt(target); if (b) { press(id, b); return true; }
+      return false;
+    }
+    const up = id => { lift(id); if (stick.id === id) stickEnd(); };
+    const reconcile = e => {
+      const live = new Set([...e.touches].map(t => 't' + t.identifier));
+      for (const id of [...owner.keys()]) if (id !== 'mouse' && !live.has(id)) lift(id);
+      if (stick.id !== null && stick.id !== 'mouse' && !live.has(stick.id)) stickEnd();
+    };
     const on = (type, fn) => document.addEventListener(type, fn, { capture: true, passive: false });
-    on('touchstart', e => { reconcile(e); for (const t of e.changedTouches) { const id = 't' + t.identifier, b = buttonAt(t.target); lift(id); if (b) { e.preventDefault(); press(id, b); } } });
-    on('touchmove', e => { reconcile(e); for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY); });
-    const end = e => { for (const t of e.changedTouches) lift('t' + t.identifier); reconcile(e); };
+    on('touchstart', e => { reconcile(e); for (const t of e.changedTouches) { const id = 't' + t.identifier; up(id); if (down(id, t.target, t.clientX, t.clientY)) e.preventDefault(); } });
+    on('touchmove', e => { reconcile(e); for (const t of e.changedTouches) if (stick.id === 't' + t.identifier) { e.preventDefault(); stickMove(t.clientX, t.clientY); } });
+    const end = e => { for (const t of e.changedTouches) up('t' + t.identifier); reconcile(e); };
     on('touchend', end); on('touchcancel', end);
+    // حماية ثانية ضد التعليق: إذا ارتفعت كل الأصابع (أحداث المؤشر) نفك كل شي حتى لو ضاع حدث اللمس
+    const ptrs = new Set();
+    addEventListener('pointerdown', e => { if (e.pointerType === 'touch') ptrs.add(e.pointerId); }, true);
+    const gone = e => { if (e.pointerType !== 'touch') return; ptrs.delete(e.pointerId); if (!ptrs.size) setTimeout(() => { if (!ptrs.size) releaseTouch(); }, 30); };
+    addEventListener('pointerup', gone, true); addEventListener('pointercancel', gone, true);
     // الماوس (الكمبيوتر)
-    root.addEventListener('pointerdown', e => { const b = buttonAt(e.target); if (b && e.pointerType === 'mouse') { e.preventDefault(); press('mouse', b); } });
-    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && owner.has('mouse')) { if (e.buttons) move('mouse', e.clientX, e.clientY); else lift('mouse'); } });
-    addEventListener('pointerup', e => { if (e.pointerType === 'mouse') lift('mouse'); });
+    document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !root.hidden && down('mouse', e.target, e.clientX, e.clientY)) e.preventDefault(); }, true);
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (owner.has('mouse') || stick.id === 'mouse')) { if (!e.buttons) up('mouse'); else if (stick.id === 'mouse') stickMove(e.clientX, e.clientY); } });
+    addEventListener('pointerup', e => { if (e.pointerType === 'mouse') up('mouse'); });
     root.addEventListener('contextmenu', e => e.preventDefault());
-    ['blur', 'pagehide', 'orientationchange'].forEach(t => addEventListener(t, releaseTouch));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseTouch(); });
+    const drop = () => { releaseTouch(); keysDown.clear(); ptrs.clear(); };
+    ['blur', 'pagehide', 'orientationchange'].forEach(t => addEventListener(t, drop));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
   }
 
   /* يد التحكم */
+  const padDirs = {};
   function padState(i) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads[i]; if (!p || !p.connected) return null;
-    const ax = p.axes[0] || 0, ay = p.axes[1] || 0, b = n => !!(p.buttons[n] && p.buttons[n].pressed);
-    return { left: ax < -0.5 || b(14), right: ax > 0.5 || b(15), up: ay < -0.6 || b(12), down: ay > 0.6 || b(13), cross: b(0), circle: b(1), square: b(2), triangle: b(3), start: b(9) };
+    const b = n => !!(p.buttons[n] && p.buttons[n].pressed), d = padDirs[i] = dirsOf(p.axes[0] || 0, p.axes[1] || 0, padDirs[i] || {});
+    return { left: d.left || b(14), right: d.right || b(15), up: d.up || b(12), down: d.down || b(13), cross: b(0), circle: b(1), square: b(2), triangle: b(3), start: b(9) };
   }
   function connectedPads() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; const r = []; for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) r.push(i); return r; }
 
