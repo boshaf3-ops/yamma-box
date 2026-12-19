@@ -241,3 +241,12 @@ html[data-device=phone] #pauseMenu button{font-size:2.8cqw}
 html[data-device=phone] .stbtns button{font-size:2cqw;padding:.55em .9em}
 #s-vs .vside.red .bigface{filter:drop-shadow(0 0 1.6cqw #ff1a1a) drop-shadow(0 0 .5cqw #ff1a1a)}
 #face2.red{box-shadow:0 0 0 .25cqw #ff2a2a,0 0 1.4cqw #ff2a2a}
+
+/* ---------- المقاتلين المقفولين ---------- */
+.card.sealed{background:linear-gradient(#5a6072,#141824)}
+.card.sealed img,.card.sealed.focus img,.card.sealed.focus2 img{filter:grayscale(1) brightness(.42)}
+.card.sealed b{color:#9aa0b0}
+.card .seal{position:absolute;top:50%;left:50%;transform:translate(-50%,-70%);font-size:2.2cqw;filter:drop-shadow(0 .2cqw .3cqw #000)}
+#prevL.sealed img,#prevR.sealed img,#prevL.sealed canvas,#prevR.sealed canvas{filter:grayscale(1) brightness(.5)}
+.grid.six .card{width:5.6cqw;height:6.2cqw}
+.grid.six .card b{font-size:.95cqw}

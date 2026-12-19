@@ -220,7 +220,7 @@
         say('rose', 'أنا اللي بديت أنقذكم!'),
         say('bushafi', 'كفو يا جوجو.. انتي بطلة القصة.'),
         say('bushafi', 'والله خوش قهوة! ☕'),
-        ['title', 'النهاية 🎉', 3.2]
+        ['title', 'النهاية 🎉', 3.2], ['title', 'انفتحوا لك الأشرار الثلاثة 🔓', 3]
       ]
     };
   }
@@ -327,11 +327,12 @@
       ctx.save(); ctx.translate(a.x, a.y - bob); ctx.scale(a.face, breath); ctx.drawImage(strip, (storyFrame % 4) * 512, Math.floor(storyFrame / 4) * 384, 512, 384, -168 * s, -326 * s, 512 * s, 384 * s); ctx.restore(); return;
     }
     let frame = +anims.idle.frames[0], sq = breath, bob = 0;
-    if (moving) frame = +R.loopAt(a.speed > 420 ? anims.run : anims.walk, clock + a.t);
+    let lean = 0;
+    if (moving) { const g = R.gait(a.id, a.speed > 420 ? 'run' : 'walk', clock + a.t); frame = +g.frame; bob = -g.dy * s; sq = g.sq; lean = g.lean; }
     else if (a.pose === 'sit') { frame = 14; sq = breath; }
     if (a.talk > 0) bob = Math.abs(Math.sin(a.talk * 14)) * 7;
     const c = cell(a.id, frame, a.stone); if (!c) return;
-    ctx.save(); ctx.translate(a.x, a.y - bob); ctx.scale(a.face, a.stone ? 1 : sq); ctx.drawImage(c, -(c.width === 384 ? 170 : 168) * s, -326 * s, c.width * s, 384 * s); ctx.restore();
+    ctx.save(); ctx.translate(a.x, a.y - bob); if (lean) ctx.rotate(lean * a.face); ctx.scale(a.face, a.stone ? 1 : sq); ctx.drawImage(c, -(c.width === 384 ? 170 : 168) * s, -326 * s, c.width * s, 384 * s); ctx.restore();
     if (a.red && !a.stone) R.drawEyes(ctx, a.id, frame, a.x, a.y - bob, s, a.face, sq);
   }
   function drawTable(ctx) {
@@ -416,7 +417,11 @@
 
   window.MajlisStory = {
     CHAPTERS,
-    init(a) { app = a; },
+    init(a) {
+      app = a;
+      // اللي قطع شوط بالقصة قبل ما يصير القفل: نفتح له اللي حرّرهم
+      const s = load(); if (s) window.MajlisUnlock.add(CHAPTERS.slice(0, s.ch).filter(c => !c.boss).flatMap(c => [c.me, c.foe]));
+    },
     saved: load,
     start(resume) {
       loadArt();
@@ -427,8 +432,13 @@
     },
     picked(id) { hero = id; save(); meet(ch); },
     won() {
-      if (ch >= CHAPTERS.length - 1) { clear(); A.music('result'); play([endScene(hero)], () => app.toMenu()); return; }
-      enter(ch + 1);
+      const U = window.MajlisUnlock, c = CHAPTERS[ch];
+      // كل معركة تكسبها تفتح اللي لعبت فيه واللي حرّرته؛ الأشرار ينفتحون بعد آخر واحد
+      if (ch >= CHAPTERS.length - 1) {
+        const fresh = U.add(U.VILLAINS); clear(); A.music('result'); play([endScene(hero)], () => app.toMenu()); if (fresh.length) app.unlocked(fresh); return;
+      }
+      const fresh = c.boss ? [] : U.add([c.me, c.foe]);
+      enter(ch + 1); if (fresh.length) app.unlocked(fresh);
     },
     retry() { fight(ch); },
     get chapter() { return ch; },

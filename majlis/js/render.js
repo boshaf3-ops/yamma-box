@@ -67,12 +67,29 @@
     }
     return null;
   }
+  /* المشي والركض: الرسمات قليلة (أغلبهم رسمتين)، فنمشيها بإيقاع ثابت ونضيف ارتداد وميلان مستمر
+     ومزج قصير مع الرسمة اللي قبلها عشان ما تبين القفزة بين الرسمات */
+  function gait(id, name, t) {
+    const poses = [...new Set(D.chars[id].anims[name].frames)], n = poses.length, run = name === 'run';
+    const T = n > 2 ? n * (run ? 0.072 : 0.105) : (run ? 0.3 : 0.42);
+    const u = (t % T) / T, k = u * n, i = Math.floor(k) % n, into = k - Math.floor(k);
+    const hop = Math.sin(Math.PI * (n > 2 ? (u * 2) % 1 : into));   // 0 لحظة ما الرجل تلمس الأرض و1 بأعلى الخطوة
+    const amp = n > 2 ? (run ? 8 : 3) : (run ? 15 : 6);
+    const fade = n > 2 ? 0 : 0.42;   // أصحاب الرسمات الأكثر ما يحتاجون مزج (يبان كأنه ظل مزدوج)
+    return {
+      frame: poses[i], dx: 0, dy: -amp * hop, sq: 1 - (1 - hop) * (run ? 0.045 : 0.018),
+      lean: run ? 0.105 + 0.022 * Math.sin(u * Math.PI * 4) : name === 'walk' ? 0.028 * hop : -0.022 * hop,
+      ghost: into < fade ? poses[(i + n - 1) % n] : null, ga: fade ? 0.4 * (1 - into / fade) : 0,
+      dust: run && (n > 2 ? (u * 2) % 1 : into) < 0.55 ? (n > 2 ? (u * 2) % 1 : into) / 0.55 : null
+    };
+  }
+  R.gait = gait;
   function poseOf(f) {
     const full = fullPose(f); if (full) return full;
     switch (f.state) {
       case 'idle': return f.guard ? guardPose(f) : stand(f, f.animT);
-      case 'walk': return f.guard ? guardPose(f) : loop(f, f.walkDir >= 0 ? 'walk' : 'backwalk', f.animT);
-      case 'run': return loop(f, 'run', f.animT);
+      case 'walk': return f.guard ? guardPose(f) : gait(f.id, f.walkDir >= 0 ? 'walk' : 'backwalk', f.animT);
+      case 'run': return gait(f.id, 'run', f.animT);
       case 'backdash': return at(f, 'backdash', f.t);
       case 'crouch': return f.low ? guardPose(f) : hold(f, 'crouch', f.animT);
       case 'attack': { const a = f.action; return at(f, a.r.anim, a.t * (a.r.speed || 1)); }
@@ -126,6 +143,12 @@
     ctx.restore();
   }
 
+  function dustPuff(ctx, x, y, k, s) {
+    ctx.save(); ctx.globalAlpha = 0.45 * (1 - k); ctx.fillStyle = '#e9dcc3';
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + (i - 1) * (9 + 14 * k) * s, y - (4 + i % 2 * 7 + 12 * k) * s, (5 + 7 * k - i) * s, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+
   function drawFighter(ctx, f, cam, floorY) {
     const s = R.scale, p = poseOf(f);
     const x = f.x - cam, gy = floorY;
@@ -138,8 +161,13 @@
     if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
     else {
       const sq = f.ducking && f.state === 'crouch' && !p.lying ? 0.6 : p.sq, px = x + p.dx * s * f.face + jx, py = gy - f.y + p.dy * s;   // ينزل راسه عن اللهيب
+      if (p.dust != null && f.y <= 0) dustPuff(ctx, px - f.face * 62 * s, gy, p.dust, s);
+      ctx.save();
+      if (p.lean) { ctx.translate(px, py); ctx.rotate(p.lean * f.face); ctx.translate(-px, -py); }   // ميلان الجسم حول القدمين
+      if (p.ghost != null) { ctx.globalAlpha = p.ga; drawCell(ctx, f.id, p.ghost, px - f.face * 7 * s, py, s, f.face, 0, sq); ctx.globalAlpha = 1; }
       drawCell(ctx, f.id, p.frame, px, py, s, f.face, f.flash, sq);
       if (f.red) R.drawEyes(ctx, f.id, +p.frame, px, py, s, f.face, sq);
+      ctx.restore();
     }
   }
 

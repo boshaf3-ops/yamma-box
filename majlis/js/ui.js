@@ -3,11 +3,21 @@
   const D = window.MAJLIS_DATA, E = window.MajlisEngine, CFG = window.MAJLIS_CONFIG, R = window.MajlisRender, A = window.MajlisAudio, I = window.MajlisInput, SET = window.MajlisSettings;
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   // الأشرار ما يطلعون بشاشة الاختيار، يطلعون في القصة بس
-  const VILLAINS = ['aftan', 'tokhm', 'khu'];
-  const IDS = Object.keys(D.chars).filter(id => !VILLAINS.includes(id));
+  const UNLOCK = window.MajlisUnlock;
+  const IDS = [...Object.keys(D.chars).filter(id => !UNLOCK.VILLAINS.includes(id)), ...UNLOCK.VILLAINS];
   const STORY = window.MajlisStory;
   const COL = R.COL;
-  const TILES = ['solar', 'flash', 'gamer', 'ember', 'gale', 'pixl', 'alba', '?', 'ai', 'rose', 'feast', 'ammar', 'boku', 'osama', 'bushafi'], ROWS = [5, 5, 5];
+  // خانات الاختيار: الأشرار يضيفون عمود جديد بعد ما ينغلبون بالقصة
+  const BASE_ROWS = [['solar', 'flash', 'gamer', 'ember', 'gale'], ['pixl', 'alba', '?', 'ai', 'rose'], ['feast', 'ammar', 'boku', 'osama', 'bushafi']];
+  const TILES = [], ROWS = [];
+  function layout() {
+    const extra = S.mode !== 'storypick' && UNLOCK.villainsOpen() ? UNLOCK.VILLAINS : [];
+    const rows = BASE_ROWS.map((r, i) => extra[i] ? r.concat(extra[i]) : r);
+    TILES.splice(0, TILES.length, ...rows.flat()); ROWS.splice(0, ROWS.length, ...rows.map(r => r.length));
+  }
+  const isOpen = id => id === '?' || S.mode === 'storypick' || UNLOCK.has(id);
+  const openIds = () => TILES.filter(id => id !== '?' && isOpen(id));
+  const sealedMsg = () => { A.play('noenergy'); toast('مقفول 🔒 حرّره في القصة عشان تقدر تختاره'); };
   const tileOf = fi => TILES.indexOf(IDS[fi]);
   const TITLE = window.MajlisTitle;
   const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -22,7 +32,7 @@
   let focusIdx = 0, focusList = [];
 
   /* ---------- أدوات الشاشات ---------- */
-  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); }
+  function toast(t, ms) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), ms || 1800); }
   function show(id) {
     SCREENS.forEach(s => { const el = document.getElementById(s); if (el) el.hidden = s !== id; });
     S.screen = id.replace('s-', ''); R.clearPreviews(); refreshFocus(); updateTouch();
@@ -91,11 +101,15 @@
   }
   function pressAny() { if (S.step !== 'press') return; A.unlock(); A.play('select'); S.titleT0 = Math.min(S.titleT0, performance.now() - 2000); S.lockUntil = performance.now() + 250; titleStep('menu'); }
   function toMenu() {
+    setTimeout(checkUpdate, 300);
     STORY.stop(); endMatch(); A.music('title'); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
   }
   function openSelect(mode) {
-    const a = S.sel.p1 || 0, b = (a + 1) % IDS.length;
-    S.mode = mode; clearTimeout(S.duoT); S.sel = { phase: 'p1', p1: a, p2: b, cur: tileOf(a), cur2: tileOf(b), lock: [false, false] }; show('s-select'); setupSelect(); A.music('select'); A.play('choose');
+    S.mode = mode; layout();
+    const ok = fi => TILES.includes(IDS[fi]) && isOpen(IDS[fi]), list = openIds();
+    const a = ok(S.sel.p1 || 0) ? S.sel.p1 || 0 : IDS.indexOf(list[0]);
+    const b = IDS.indexOf(list[(list.indexOf(IDS[a]) + 1) % list.length]);
+    clearTimeout(S.duoT); S.sel = { phase: 'p1', p1: a, p2: b, cur: tileOf(a), cur2: tileOf(b), lock: [false, false] }; show('s-select'); setupSelect(); A.music('select'); A.play('choose');
   }
   $('#s-title').addEventListener('click', e => {
     if (S.step === 'press') { pressAny(); return; }
@@ -125,13 +139,13 @@
   const needsP2 = () => S.mode !== 'arcade' && S.mode !== 'storypick';
   const who2 = () => S.mode === 'vs2p' ? 'P2' : S.mode === 'training' ? 'دمية التدريب' : 'CPU';
   function buildGrid() {
-    const g = $('#charGrid'); g.innerHTML = ''; let i = 0;
+    const g = $('#charGrid'); g.innerHTML = ''; let i = 0; g.classList.toggle('six', ROWS[0] > 5);
     ROWS.forEach(n => {
       const row = document.createElement('div'); row.className = 'grow';
       for (let k = 0; k < n; k++, i++) {
-        const idx = i, id = TILES[i], c = document.createElement('div'); c.className = 'card' + (id === '?' ? ' rand' : ''); c.style.setProperty('--acc', id === '?' ? '#ffd25a' : COL[id]);
-        c.innerHTML = (id === '?' ? '<em>؟</em><b>عشوائي</b>' : `<img src="img/chars/${id}_portrait.webp" alt=""><b>${nm(id)}</b>`) + '<span class="mark m1">1P</span><span class="mark m2">2P</span>';
-        c.addEventListener('click', () => { A.unlock(); if (S.screen !== 'select') return; if (duo()) { duoTap(idx); return; } if (focusIdx === idx) confirmSelect(); else { focusIdx = idx; applyFocus(); A.play('move'); } });
+        const idx = i, id = TILES[i], c = document.createElement('div'); c.className = 'card' + (id === '?' ? ' rand' : '') + (isOpen(id) ? '' : ' sealed'); c.style.setProperty('--acc', id === '?' ? '#ffd25a' : COL[id]);
+        c.innerHTML = (id === '?' ? '<em>؟</em><b>عشوائي</b>' : `<img src="img/chars/${id}_portrait.webp" alt=""><b>${nm(id)}</b>`) + '<span class="mark m1">1P</span><span class="mark m2">2P</span>' + (isOpen(id) ? '' : '<span class="seal">🔒</span>');
+        c.addEventListener('click', () => { A.unlock(); if (S.screen !== 'select') return; if (duo()) { duoTap(idx); if (!isOpen(TILES[idx])) sealedMsg(); return; } if (focusIdx === idx) confirmSelect(); else { focusIdx = idx; applyFocus(); A.play('move'); if (!isOpen(TILES[idx])) sealedMsg(); } });
         row.appendChild(c);
       }
       g.appendChild(row);
@@ -153,9 +167,10 @@
   function fillPrev(el, id, who, tag) {
     const real = id && id !== '?', img = el.querySelector('.bust img'), cvp = el.querySelector('canvas');
     el.querySelector('.who').textContent = who; el.style.setProperty('--tag', tag);
-    el.style.setProperty('--acc', real ? COL[id] : '#8a93b8'); el.classList.toggle('empty', !real);
+    const sealed = real && !isOpen(id);
+    el.style.setProperty('--acc', real && !sealed ? COL[id] : '#8a93b8'); el.classList.toggle('empty', !real); el.classList.toggle('sealed', !!sealed);
     el.querySelector('.nm').textContent = real ? nm(id) : id === '?' ? 'عشوائي' : '؟'; el.querySelector('.en').textContent = real ? nm(id, 'en') : '';
-    el.querySelector('.mv').innerHTML = real ? `<b>كومبو:</b> ${CFG.moves[id].combo}<br><b>سوبر:</b> ${CFG.moves[id].super}` : '';
+    el.querySelector('.mv').innerHTML = sealed ? '<b>🔒 مقفول</b><br>حرّره في القصة عشان ينفتح' : real ? `<b>كومبو:</b> ${CFG.moves[id].combo}<br><b>سوبر:</b> ${CFG.moves[id].super}` : '';
     if (real) {
       const src = `img/chars/${id}_portrait.webp`;
       if (img.getAttribute('src') !== src) { img.src = src; img.classList.remove('in'); void img.offsetWidth; img.classList.add('in'); }
@@ -179,14 +194,15 @@
   function confirmSelect() {
     A.play('select');
     const tile = TILES[S.sel.cur];
-    const taken = S.sel.phase === 'p2' ? S.sel.p1 : -1;
-    if (tile === '?') { let i = Math.floor(Math.random() * IDS.length); if (i === taken) i = (i + 1) % IDS.length; S.sel.cur = tileOf(i); focusIdx = S.sel.cur; applyFocus(); }
+    if (!isOpen(tile)) { sealedMsg(); return; }
+    const taken = S.sel.phase === 'p2' ? IDS[S.sel.p1] : null;
+    if (tile === '?') { const pool = openIds().filter(x => x !== taken); S.sel.cur = TILES.indexOf(pool[Math.floor(Math.random() * pool.length)]); focusIdx = S.sel.cur; applyFocus(); }
     const fi = IDS.indexOf(TILES[S.sel.cur]);
     if (S.sel.phase === 'p1') {
       S.sel.p1 = fi;
       if (S.mode === 'storypick') { STORY.picked(IDS[fi]); return; }
       if (!needsP2()) { startArcade(); return; }
-      S.sel.phase = 'p2'; S.sel.p2 = (fi + 1) % IDS.length; S.sel.cur = tileOf(S.sel.p2); focusIdx = S.sel.cur; applyFocus(); updateSelect();
+      const list = openIds(); S.sel.phase = 'p2'; S.sel.p2 = IDS.indexOf(list[(list.indexOf(IDS[fi]) + 1) % list.length]); S.sel.cur = tileOf(S.sel.p2); focusIdx = S.sel.cur; applyFocus(); updateSelect();
     } else { if (fi === S.sel.p1) { A.play('noenergy'); toast('هذا المقاتل مأخوذ، اختر غيره'); return; } S.sel.p2 = fi; openStages(); }
   }
   $('#selGo').addEventListener('click', () => { A.unlock(); if (duo()) { if (!S.sel.lock[0]) duoLock(0); else if (!S.sel.lock[1]) duoLock(1); return; } confirmSelect(); });
@@ -214,7 +230,8 @@
     if (S.sel.lock[p]) return;
     const other = p ? 0 : 1, taken = S.sel.lock[other] ? TILES[S.sel[curKey(other)]] : null;
     let id = TILES[S.sel[curKey(p)]];
-    if (id === '?') { const pool = IDS.filter(x => x !== taken); id = pool[Math.floor(Math.random() * pool.length)]; S.sel[curKey(p)] = TILES.indexOf(id); }
+    if (!isOpen(id)) { sealedMsg(); return; }
+    if (id === '?') { const pool = openIds().filter(x => x !== taken); id = pool[Math.floor(Math.random() * pool.length)]; S.sel[curKey(p)] = TILES.indexOf(id); }
     if (id === taken) { A.play('noenergy'); toast('هذا المقاتل أخذه اللاعب ' + (other + 1) + '، اختر غيره'); return; }
     S.sel.lock[p] = true; S.sel[p ? 'p2' : 'p1'] = IDS.indexOf(id); A.play('select'); updateDuo();
     if (S.sel.lock[0] && S.sel.lock[1]) { clearTimeout(S.duoT); S.duoT = setTimeout(() => { if (duo() && S.sel.lock[0] && S.sel.lock[1]) openStages(); }, 800); }
@@ -261,7 +278,7 @@
 
   /* ---------- أركيد ---------- */
   function startArcade() {
-    const opp = IDS.filter((_, i) => i !== S.sel.p1).sort(() => Math.random() - 0.5);
+    const opp = IDS.filter((id, i) => i !== S.sel.p1 && (!UNLOCK.VILLAINS.includes(id) || UNLOCK.has(id))).sort(() => Math.random() - 0.5);
     const stages = D.stages.map((_, i) => i).sort(() => Math.random() - 0.5);
     S.arcade = { opp, stages, idx: 0, won: 0 }; startMatch();
   }
@@ -514,6 +531,11 @@
   }
   addEventListener('pointerdown', () => A.unlock(), { once: false });
 
+  // إذا انرفع تحديث والصفحة مفتوحة من قبل، تتحدّث وهي بالقائمة (مو وقت القتال)
+  function checkUpdate() { if (window.MajlisUpdate) window.MajlisUpdate.check(() => S.screen === 'title' || S.screen === 'loading'); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  setTimeout(checkUpdate, 2500);
+
   /* ---------- الحلقة الرئيسية ---------- */
   let last = performance.now(), acc = 0;
   function frame(now) {
@@ -562,6 +584,7 @@
   function sim(sec) { const m = S.match; if (!m) return; for (let t = 0; t < sec; t += E.STEP) { m.step(E.STEP, [I.poll(0), S.mode === 'vs2p' ? I.poll(1) : E.IN0]); onEvents(m); S.vfx.forEach(v => v.t += E.STEP); S.vfx = S.vfx.filter(v => v.t < v.life); } updateHud(m); R.drawMatch(ctx, m, S.vfx); }
   /* ---------- طور القصة ---------- */
   STORY.init({
+    unlocked: ids => toast('🔓 انفتح لك: ' + ids.map(i => nm(i)).join(' و ') + ' — تقدر تختاره بالفردي والثنائي', 4200),
     showStory() { endMatch(); $('#superBanner').className = ''; I.setTwoPlayers(false); show('s-story'); },
     startFight(spec) { S.mode = 'story'; S.story = spec; startMatch(); },
     pickHero() { openSelect('storypick'); toast('اختر اللاعب اللي بتقاتل معه'); },
