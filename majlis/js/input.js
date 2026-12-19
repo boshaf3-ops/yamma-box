@@ -30,9 +30,9 @@
 
   /* الأنالوج: يحوّل ميلان العصا (من -1 إلى 1) لثمان اتجاهات. النط يحتاج ميلان واضح لفوق عشان ما ينط بالغلط وانت تمشي،
      وفيه هامش بين التشغيل والإطفاء عشان ما يتذبذب. */
-  function dirsOf(x, y, was) {
+  function dirsOf(x, y, was, on = 0.3, off = 0.22) {
     const m = Math.hypot(x, y), any = was.left || was.right || was.up || was.down;
-    if (m < (any ? 0.22 : 0.3)) return { left: false, right: false, up: false, down: false };
+    if (m < (any ? off : on)) return { left: false, right: false, up: false, down: false };
     const ux = x / m, uy = y / m;
     return {
       left: ux < -(was.left ? 0.3 : 0.38), right: ux > (was.right ? 0.3 : 0.38),
@@ -48,7 +48,7 @@
   const owner = new Map();   // لكل إصبع: الزر اللي ضاغطه
   const sync = b => { const on = [...owner.values()].includes(b); touch[b.dataset.k] = on; b.classList.toggle('on', on); };
   const lift = id => { const b = owner.get(id); if (!b) return; owner.delete(id); sync(b); };
-  const stick = { id: null, el: null, knob: null, x: 0, y: 0, hx: 0, hy: 0, r: 1, d: {} };
+  const stick = { id: null, el: null, knob: null, x: 0, y: 0, r: 1, d: {} };
   function stickSet(d) {
     for (const k of DIRS) { if (d[k] && !stick.d[k]) edge[0][k] = true; touch[k] = !!d[k]; }
     stick.d = d;
@@ -58,21 +58,18 @@
     stick.id = null; stickSet({}); stick.el.classList.remove('on'); stick.el.style.translate = ''; stick.knob.style.translate = '';
   }
   function stickMove(x, y) {
-    let dx = x - stick.x, dy = y - stick.y; const d = Math.hypot(dx, dy);
-    if (d > stick.r) {   // القاعدة تلحق الإصبع، عشان تغيّر الاتجاه بسرعة بدون ما تلف مسافة طويلة
-      const k = 1 - stick.r / d; stick.x += dx * k; stick.y += dy * k; dx = x - stick.x; dy = y - stick.y;
-    }
-    stick.el.style.translate = `${stick.x - stick.hx}px ${stick.y - stick.hy}px`;
-    stick.knob.style.translate = `${dx * 0.62}px ${dy * 0.62}px`;
+    // المركز ثابت مكان ما نزل الإصبع: إذا رجّعت إصبعك لنفس المكان يوقف، وما يمشي لورا إلا إذا عدّيت المركز
+    const dx = x - stick.x, dy = y - stick.y, d = Math.hypot(dx, dy), k = d > stick.r ? stick.r / d : 1;
+    stick.knob.style.translate = `${dx * k * 0.62}px ${dy * k * 0.62}px`;
     stickSet(dirsOf(dx / stick.r, dy / stick.r, stick.d));
   }
   function stickStart(id, x, y) {
     stickEnd();
     stick.el.style.translate = '';
-    const r = stick.el.getBoundingClientRect(); stick.hx = r.left + r.width / 2; stick.hy = r.top + r.height / 2; stick.r = r.width / 2 || 1;
-    // لمست الأنالوج نفسه: مركزه مكانه. لمست مكان ثاني بيسار الشاشة: يجي تحت إصبعك
-    const near = Math.hypot(x - stick.hx, y - stick.hy) <= stick.r * 1.15;
-    stick.x = near ? stick.hx : x; stick.y = near ? stick.hy : y; stick.id = id; stick.el.classList.add('on');
+    const r = stick.el.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height / 2; stick.r = r.width / 2 || 1;
+    // المركز = مكان اللمسة نفسها، فما تتحرك قبل ما تحرّك إصبعك (ولو كانت على طرف الأنالوج)
+    stick.x = Math.max(x, stick.r * 0.28 + 6); stick.y = y; stick.id = id; stick.el.classList.add('on');
+    stick.el.style.translate = `${stick.x - hx}px ${stick.y - hy}px`;
     stickMove(x, y);
   }
   const releaseTouch = () => { [...owner.keys()].forEach(lift); stickEnd(); };
@@ -122,8 +119,8 @@
   const padDirs = {};
   function padState(i) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads[i]; if (!p || !p.connected) return null;
-    const b = n => !!(p.buttons[n] && p.buttons[n].pressed), d = padDirs[i] = dirsOf(p.axes[0] || 0, p.axes[1] || 0, padDirs[i] || {});
-    return { left: d.left || b(14), right: d.right || b(15), up: d.up || b(12), down: d.down || b(13), cross: b(0), circle: b(1), square: b(2), triangle: b(3), start: b(9) };
+    const b = n => !!(p.buttons[n] && p.buttons[n].pressed), d = padDirs[i] = dirsOf(p.axes[0] || 0, p.axes[1] || 0, padDirs[i] || {}, 0.42, 0.34);   // يد قديمة عصاها مرتخية ما تمشّي اللاعب لوحده
+    return { left: d.left || b(14), right: d.right || b(15), up: d.up || b(12), down: d.down || b(13), cross: b(0), circle: b(1), square: b(2), triangle: b(3), start: b(9), analog: (d.left && !b(14)) || (d.right && !b(15)), ax: p.axes[0] || 0, ay: p.axes[1] || 0 };
   }
   function connectedPads() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; const r = []; for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) r.push(i); return r; }
 
@@ -131,10 +128,10 @@
     const h = {};
     for (const b of BTN) h[b] = false;
     for (const code of keysDown) { const b = keyBtn(code, slot); if (b) h[b] = true; }
-    if (slot === 0) for (const b of BTN) if (touch[b]) h[b] = true;
+    if (slot === 0) { for (const b of BTN) if (touch[b]) h[b] = true; if (stick.id !== null) h.analog = true; }
     const pads = connectedPads();
     let pi = -1; if (twoPlayers) pi = pads[slot] !== undefined ? pads[slot] : -1; else if (slot === 0) pi = pads.length ? pads[0] : -1;
-    if (pi >= 0) { const s = padState(pi); if (s) for (const b of BTN) if (s[b]) h[b] = true; }
+    if (pi >= 0) { const s = padState(pi); if (s) { for (const b of BTN) if (s[b]) h[b] = true; if (s.analog) h.analog = true; } }
     return h;
   }
 
@@ -145,18 +142,26 @@
     o.pcross = +(e.cross || (h.cross && !p.cross)); o.pcircle = +(e.circle || (h.circle && !p.circle)); o.psquare = +(e.square || (h.square && !p.square));
     o.ptriangle = +(e.triangle || (h.triangle && !p.triangle)); o.pup = +(e.up || (h.up && !p.up)); o.pcombo = 0;
     o.pleft = +(e.left || (h.left && !p.left)); o.pright = +(e.right || (h.right && !p.right));
+    o.analog = +!!h.analog;
     prev[slot] = h; edge[slot] = {};
     return o;
   }
 
   /* تنقّل القوائم بيد التحكم (حواف الضغط) */
-  const padPrev = {};
+  const padPrev = {}, padRep = {};
+  const REP_FIRST = 320, REP_NEXT = 110;
   function menuPad() {
-    const out = []; const pads = connectedPads();
+    const out = []; const pads = connectedPads(), now = performance.now();
     for (const i of pads) {
-      const s = padState(i); if (!s) continue; const pv = padPrev[i] || {};
-      const m = { left: 'left', right: 'right', up: 'up', down: 'down', cross: 'ok', circle: 'back', start: 'ok' };
-      for (const k in m) if (s[k] && !pv[k]) out.push({ a: m[k], p: pads.indexOf(i) });   // p: ترتيب اليد (0 الأولى، 1 الثانية)
+      const s = padState(i); if (!s) continue; const pv = padPrev[i] || {}, p = pads.indexOf(i);   // p: ترتيب اليد (0 الأولى، 1 الثانية)
+      // العصا المائلة بالنص ما تسوي حركتين مع بعض: ناخذ الاتجاه الأقوى
+      if ((s.left || s.right) && (s.up || s.down)) { if (Math.abs(s.ax) >= Math.abs(s.ay)) s.up = s.down = false; else s.left = s.right = false; }
+      const m = { cross: 'ok', circle: 'back', start: 'ok' };
+      for (const k in m) if (s[k] && !pv[k]) out.push({ a: m[k], p });
+      const dir = ['left', 'right', 'up', 'down'].find(k => s[k]) || null, r = padRep[i];
+      if (!dir) padRep[i] = null;
+      else if (!r || r.dir !== dir) { if (!pv[dir]) out.push({ a: dir, p }); padRep[i] = { dir, at: now + REP_FIRST }; }
+      else if (now >= r.at) { out.push({ a: dir, p }); r.at = now + REP_NEXT; }
       padPrev[i] = s;
     }
     return out;

@@ -551,6 +551,7 @@
 
   /* ---------- الحلقة الرئيسية ---------- */
   let last = performance.now(), acc = 0;
+  S.bgT = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     let dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -584,7 +585,7 @@
       else if (!S.introDone && S.step === 'intro') { const t = (now - S.introT0) / 1000; INTRO.frame(ctx, t); if (t >= INTRO.LEN) endIntro(); }
       else { TITLE.draw(ctx, (now - S.titleT0) / 1000, S.step === 'mode' ? 190 : S.step === 'story' ? 170 : S.step === 'menu' ? 50 : 0); INTRO.after(ctx, (now - S.titleT0) / 1000); }
     }
-    else R.drawBackdrop(ctx, now / 1000, S.backdropStage);
+    else if (S.screen !== 'select' && now - S.bgT > 32) { S.bgT = now; R.drawBackdrop(ctx, now / 1000, S.backdropStage); }   // شاشة الاختيار تغطي الخلفية كلها فما نرسمها
     R.tickPreviews(now);
   }
 

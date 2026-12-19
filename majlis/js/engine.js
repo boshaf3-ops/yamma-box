@@ -91,7 +91,7 @@ const MUZZLE = { solar: [60, -118], flash: [55, -150], gamer: [55, -110], ember:
   pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [30, -205], ammar: [70, -110], boku: [30, -180], osama: [90, -112],
   bushafi: [100, -170], aftan: [85, -140], tokhm: [135, -150], khu: [70, -80] };
 
-const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0 };
+const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0, analog: 0 };
 
 class Fighter {
   constructor(slot, charId, x, face, human) {
@@ -354,7 +354,7 @@ class Match {
           if (f.tapDir === d && this.now - f.tapT < 0.28 && !inp.down && (this.phase === 'fight' || this.training)) {
             f.tapDir = 0;
             if (d === f.face) { f.state = 'run'; f.animT = 0; }
-            else { f.state = 'backdash'; f.t = 0; f.invuln = 0.16; f.guard = false; this.emit('dash', { slot: f.slot }); break; }
+            else if (!inp.analog) { f.state = 'backdash'; f.t = 0; f.invuln = 0.16; f.guard = false; this.emit('dash', { slot: f.slot }); break; }   // الأنالوج يرتج بسهولة، فما يسوي نطّة ورا
           } else { f.tapDir = d; f.tapT = this.now; }
         }
         if (this.freeze <= 0) this.handlePress(f, inp);

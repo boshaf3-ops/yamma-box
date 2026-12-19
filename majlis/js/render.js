@@ -3,6 +3,15 @@
   const D = window.MAJLIS_DATA, E = window.MajlisEngine, CFG = window.MAJLIS_CONFIG;
   const FW = 384, OX = 170, OY = 326;
   const atlas = {}, hurt = {}, portrait = {}, stageImg = {}, fxImg = {};
+  /* صور صغيرة للقوائم (شاشة الاختيار والخلفية وشاشة المواجهة). رسمات القتال الكبيرة ما تنرسم بالقوائم أبداً:
+     حجمها مفكوكة فوق 400 ميجا، والآيباد والتلفون يقعدون يفكونها ويرمونها كل لقطة فيصير الاختيار بطيء جداً. */
+  const mini = {}, miniMap = {};
+  const MW = 240, MH = 210;
+  function miniFrame(id, frame) {
+    let m = miniMap[id];
+    if (!m) { const A = D.chars[id].anims; m = miniMap[id] = [...new Set([A.idle.frames[0], ...['jab', 'kick', 'combo', 'super'].flatMap(n => A[n].frames)].map(Number))]; }
+    return Math.max(0, m.indexOf(+frame));
+  }
   const HW = 512, HH = 384, HOX = 256, HOY = 350;
   const R = window.MajlisRender = { atlas, hurt, portrait, stageImg, scale: CFG.spriteScale || 1.2 };
   window.MAJLIS_SCALE = R.scale;
@@ -33,7 +42,8 @@
   const loadImg = src => new Promise(res => { let n = 0; const i = new Image(); i.onload = () => res(i); i.onerror = () => { if (++n < 4) setTimeout(() => { i.src = src + (src.includes('?') ? '&' : '?') + 'r=' + n; }, 800 * n); else res(i); }; i.src = src; });
   R.load = async function (cb) {
     const jobs = []; const ids = Object.keys(D.chars), V = '?v=' + (window.MAJLIS_BUILD || '0');
-    ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp${V}`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp${V}`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
+    ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp${V}`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp${V}`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); jobs.push(loadImg(`img/chars/${id}_mini.webp${V}`).then(i => mini[id] = i)); });
+    D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}_thumb.webp`)));
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
     ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'tokhm_jar', 'tokhm_wave', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit', 'feast_fire', 'feast_helix', 'feast_foods'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp${V}`).then(i => fxImg[k] = i)));
     let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
@@ -497,7 +507,8 @@
     order.forEach(k => {
       const id = ids[k], A = D.chars[id].anims, face = k < 5 ? 1 : -1, x = xs[k], y = 640 + (k % 2) * 34, s = 0.82;
       ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, y + 4, 62 * s, 11 * s, 0, 0, 7); ctx.fill(); ctx.restore();
-      drawCell(ctx, id, A.idle.frames[0], x, y, s, face, 0, breath(t + k * 0.37));
+      const im = mini[id]; if (!im || !im.naturalWidth) return;
+      ctx.save(); ctx.translate(x, y); ctx.scale(face, breath(t + k * 0.37)); ctx.drawImage(im, 0, 0, MW, MH, -(OX - 30) * s, -(OY - 60) * s, 320 * s, 280 * s); ctx.restore();
     });
   };
 
@@ -506,19 +517,22 @@
   const SEQ = ['idle', 'jab', 'idle', 'kick', 'idle', 'combo', 'idle', 'super'];
   R.addPreview = function (cv, id) { const o = { cv, id, t0: performance.now() }; previews.add(o); return o; };
   R.clearPreviews = function () { previews.clear(); };
+  let lastTick = 0;
   R.tickPreviews = function (now) {
+    if (!previews.size || now - lastTick < 30) return; lastTick = now;   // 30 لقطة بالثانية تكفي للمعاينة
     previews.forEach(p => {
-      if (!p.cv.isConnected || p.cv.offsetParent === null) return; const A = D.chars[p.id]; if (!A) return;
-      const c = p.cv.getContext('2d'); c.clearRect(0, 0, 320, 280);
+      if (!p.cv.isConnected || p.cv.offsetParent === null) return; const A = D.chars[p.id], im = mini[p.id]; if (!A || !im || !im.naturalWidth) return;
       let t = ((now - p.t0) / 1000) % 14, fr = 0;
       const still = A.anims.idle.frames[0]; let sq = 1;
       if (t < 1.8) { fr = still; sq = breath(t); }
       else {
-        let k = 0, tt = t - 1.8, found = false;
+        let tt = t - 1.8, found = false;
         for (let i = 1; i < SEQ.length; i++) { const nm = SEQ[i]; const len = nm === 'idle' ? 0.9 : A.anims[nm].ms.reduce((a, b) => a + b, 0) / 1000; if (tt < len) { if (nm === 'idle') { fr = still; sq = breath(tt); } else fr = frameAt(A.anims[nm], tt); found = true; break; } tt -= len; }
         if (!found) { fr = still; sq = breath(t); }
       }
-      const im = atlas[p.id]; if (im && im.naturalWidth) { c.imageSmoothingEnabled = sq !== 1; c.drawImage(im, (fr % 4) * (im.naturalWidth / 4) + 30, Math.floor(fr / 4) * FW + 60, 320, 280, 0, 264 * (1 - sq), 320, 280 * sq); }
+      const k = miniFrame(p.id, fr), key = k + ':' + sq.toFixed(3); if (p.key === key) return; p.key = key;
+      const c = p.cv.getContext('2d'); c.clearRect(0, 0, 320, 280); c.imageSmoothingEnabled = true;
+      c.drawImage(im, (k % 4) * MW, Math.floor(k / 4) * MH, MW, MH, 0, 264 * (1 - sq), 320, 280 * sq);
     });
   };
 })();

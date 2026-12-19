@@ -53,7 +53,7 @@ h2{margin:0;font-size:4.6cqw;font-weight:900;color:var(--gold);text-shadow:0 .3c
 .prev.left .bust img.in{animation-name:slideL}.prev.right .bust img.in{animation-name:slideR}
 @keyframes slideL{from{transform:translateX(-7cqw);opacity:0}to{transform:none;opacity:1}}
 @keyframes slideR{from{transform:translateX(7cqw) scaleX(-1);opacity:0}to{transform:scaleX(-1);opacity:1}}
-.bust canvas{position:absolute;bottom:-1.6cqw;width:12.5cqw;height:10.9cqw;left:-1cqw;filter:drop-shadow(0 .5cqh .6cqh #000)}
+.bust canvas{position:absolute;bottom:-1.6cqw;width:12.5cqw;height:10.9cqw;left:-1cqw}
 .prev.right .bust canvas{left:auto;right:-1cqw;transform:scaleX(-1)}
 .bust .q{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:14cqw;font-weight:1000;color:#ffffff40}
 .prev.empty .bust .q{display:flex}
@@ -103,7 +103,7 @@ h2{margin:0;font-size:4.6cqw;font-weight:900;color:var(--gold);text-shadow:0 .3c
 .vside{display:flex;flex-direction:column;align-items:center;width:34cqw}
 .vside .bigface{width:30cqw;height:23cqw;object-fit:contain;object-position:bottom center;border-bottom:.5cqw solid var(--acc,#fff);background:linear-gradient(#0000,#ffffff14);animation:pop .35s ease-out}
 .vside.r .bigface{transform:scaleX(-1);animation:none}
-.vside canvas{width:13cqw;height:11.4cqw;margin-top:.5cqh;filter:drop-shadow(0 1cqh 2cqh #000)}
+.vside canvas{width:13cqw;height:11.4cqw;margin-top:.5cqh}
 .vside.r canvas{transform:scaleX(-1)}
 .vside b{font-size:4cqw;font-weight:900;direction:rtl}.vside i{font-size:1.8cqw;font-style:normal;color:#b9c6ee;letter-spacing:.2cqw}
 .vs{font-size:9cqw;font-weight:1000;color:var(--gold);text-shadow:0 .6cqw 0 #7a3b05,0 0 3cqw #ff9a2e;animation:pop .5s ease-out}
@@ -111,7 +111,7 @@ h2{margin:0;font-size:4.6cqw;font-weight:900;color:var(--gold);text-shadow:0 .3c
 @keyframes pop{from{transform:scale(3);opacity:0}to{transform:scale(1);opacity:1}}
 #s-result{background:radial-gradient(ellipse at 50% 40%,#16255a99,#04060fe8 80%)}
 .winner{display:flex;align-items:center;gap:3cqw;direction:rtl}
-.winner canvas{width:30cqw;height:26.3cqw;filter:drop-shadow(0 1cqh 2cqh #000)}
+.winner canvas{width:30cqw;height:26.3cqw}
 .winner small{font-size:2cqw;color:var(--gold);font-weight:800}.winner h2{font-size:6cqw}.winner p{margin:0;font-size:2.2cqw;color:#cfe0ff}
 
 /* ---------- المساعدة والإعدادات ---------- */
