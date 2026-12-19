@@ -359,7 +359,7 @@
     boku: { silent: true, fire: 'anchor_throw', superCharge: 'ship_horn', superFire: 'ship_wake', clang: 'anchor_impact', hit: 'anchor_impact', superHit: 'boom_big' },
     bushafi: { fire: 'zap_fire', superCharge: 'iron_lift', superFire: 'zap_fire', hit: 'boom', superHit: 'boom_big' },
     aftan: { silent: true, fire: 'sword_swing', superCharge: 'sword_draw', superFire: 'crescent', hit: 'boom', superHit: 'boom_big' },
-    tokhm: { silent: true, rush: 'sword_swing', superCharge: 'iron_lift', superFire: 'anchor_throw', hit: 'iron_hit', superHit: 'boom_big' },
+    tokhm: { silent: true, fire: 'anchor_throw', clang: 'boom', superCharge: 'iron_lift', superFire: 'anchor_throw', hit: 'iron_hit', superHit: 'boom_big' },
     khu: { silent: true, charge: 'iron_lift', superCharge: 'kame_charge', hit: 'iron_slam', superHit: 'boom_big' },
     osama: { silent: true, swing: 'sword_swing', charge: 'sword_draw', fire: 'sword_swing', superCharge: 'sword_charge', superFire: 'crescent', hit: 'sword_hit', superHit: 'sword_big' }
   };

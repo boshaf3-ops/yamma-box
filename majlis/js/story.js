@@ -342,9 +342,12 @@
   function cell(id, frame, ice) {
     const key = id + ':' + frame + (ice ? ':ice' : ''); if (cells[key]) return cells[key];
     const im = R.atlas[id]; if (!im || !im.naturalWidth) return null;
+    if (Math.floor(frame / 4) * 384 + 384 > im.naturalHeight) frame = 0;
     const cw = im.naturalWidth / 4, c = document.createElement('canvas'); c.width = cw; c.height = 384;
     const g = c.getContext('2d'); g.drawImage(im, (frame % 4) * cw, Math.floor(frame / 4) * 384, cw, 384, 0, 0, cw, 384);
     if (ice) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(120,200,255,.6)'; g.fillRect(0, 0, cw, 384); }   // متجمّد
+    // نسخة فاضية ما نحفظها أبداً (كانت تخلي الشخصية مختفية طول القصة): نرسم من الصورة الأصلية
+    if (R.isBlank(c, 0, 0, cw, 384)) return { atlas: im, width: cw, sx: (frame % 4) * cw, sy: Math.floor(frame / 4) * 384 };
     return cells[key] = c;
   }
   let blackPot = null;
@@ -354,7 +357,7 @@
       blackPot = document.createElement('canvas'); blackPot.width = dallahImg.naturalWidth; blackPot.height = dallahImg.naturalHeight;
       const g = blackPot.getContext('2d'); g.drawImage(dallahImg, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(14,0,26,.86)'; g.fillRect(0, 0, blackPot.width, blackPot.height);
     }
-    const x = a.x + a.face * 20 + (Math.random() - 0.5) * 9, y = a.y - 350 * a.s + (Math.random() - 0.5) * 9;
+    const x = a.x + a.face * 190 * a.s + (Math.random() - 0.5) * 9, y = a.y - 270 * a.s + (Math.random() - 0.5) * 9;
     const r = 105 + Math.sin(clock * 12) * 14, g = ctx.createRadialGradient(x, y, 6, x, y, r);
     g.addColorStop(0, 'rgba(255,40,90,.95)'); g.addColorStop(0.5, 'rgba(130,20,200,.6)'); g.addColorStop(1, 'rgba(60,0,90,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
@@ -365,14 +368,15 @@
     ctx.restore();
   }
   function drawActor(ctx, a) {
-    if (a.aura) R.drawAura(ctx, a.aura, a.x, a.y, a.s, false);
+    const s = a.s * (D.chars[a.id].size || 1);
+    if (a.aura) R.drawAura(ctx, a.aura, a.x, a.y, s, false);
     drawBody(ctx, a);
-    if (a.aura) R.drawAura(ctx, a.aura, a.x, a.y, a.s, true);
+    if (a.aura) R.drawAura(ctx, a.aura, a.x, a.y, s, true);
     if (a.orb) drawOrb(ctx, a);
   }
   function drawBody(ctx, a) {
     if (a.x < -180 || a.x > 1460) return;
-    const s = a.s, anims = D.chars[a.id].anims, moving = a.pose === 'walk';
+    const s = a.s * (D.chars[a.id].size || 1), anims = D.chars[a.id].anims, moving = a.pose === 'walk';
     ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(a.x, a.y + 4, 68 * s, 12 * s, 0, 0, 7); ctx.fill(); ctx.restore();
     if (a.red) { ctx.save(); ctx.globalAlpha = 0.3 + 0.12 * Math.sin(clock * 6 + a.t); ctx.fillStyle = '#ff1a1a'; ctx.beginPath(); ctx.ellipse(a.x, a.y + 4, 90 * s, 17 * s, 0, 0, 7); ctx.fill(); ctx.restore(); }
     if (a.pose === 'hurt') {
@@ -384,16 +388,16 @@
     const strip = strips[a.id];
     let storyFrame = a.pose === 'st' ? a.frame : moving && a.walkFrame !== undefined ? a.walkFrame : null;
     if (storyFrame !== null && strip && strip.naturalWidth) {
-      const bob = moving ? Math.abs(Math.sin(clock * 11)) * 8 : 0;
-      ctx.save(); ctx.translate(a.x, a.y - bob); ctx.scale(a.face, breath); ctx.drawImage(strip, (storyFrame % 4) * 512, Math.floor(storyFrame / 4) * 384, 512, 384, -168 * s, -326 * s, 512 * s, 384 * s); ctx.restore(); return;
+      ctx.save(); ctx.translate(a.x, a.y); ctx.scale(a.face, breath); ctx.drawImage(strip, (storyFrame % 4) * 512, Math.floor(storyFrame / 4) * 384, 512, 384, -168 * s, -326 * s, 512 * s, 384 * s); ctx.restore(); return;
     }
     let frame = +anims.idle.frames[0], sq = breath, bob = 0;
-    let lean = 0;
-    if (moving) { const g = R.gait(a.id, a.speed > 420 ? 'run' : 'walk', clock + a.t); frame = +g.frame; bob = -g.dy * s; sq = g.sq; lean = g.lean; }
+    if (moving) frame = +R.gait(a.id, a.speed > 420 ? 'run' : 'walk', clock + a.t).frame;
     else if (a.pose === 'sit') { frame = 14; sq = breath; }
     if (a.talk > 0) bob = Math.abs(Math.sin(a.talk * 14)) * 7;
     const c = cell(a.id, frame, a.stone); if (!c) return;
-    ctx.save(); ctx.translate(a.x, a.y - bob); if (lean) ctx.rotate(lean * a.face); ctx.scale(a.face, a.stone ? 1 : sq); ctx.drawImage(c, -(c.width === 384 ? 170 : 168) * s, -326 * s, c.width * s, 384 * s); ctx.restore();
+    ctx.save(); ctx.translate(a.x, a.y - bob); ctx.scale(a.face, a.stone ? 1 : sq); const dx = -(c.width === 384 ? 170 : 168) * s;
+    if (c.atlas) ctx.drawImage(c.atlas, c.sx, c.sy, c.width, 384, dx, -326 * s, c.width * s, 384 * s); else ctx.drawImage(c, dx, -326 * s, c.width * s, 384 * s);
+    ctx.restore();
     if (a.red && !a.stone) R.drawEyes(ctx, a.id, frame, a.x, a.y - bob, s, a.face, sq);
   }
   function drawTable(ctx) {

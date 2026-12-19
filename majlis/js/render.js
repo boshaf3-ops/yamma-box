@@ -8,23 +8,34 @@
   window.MAJLIS_SCALE = R.scale;
   const COL = {}; Object.keys(D.chars).forEach(id => COL[id] = D.chars[id].accent); R.COL = COL;
 
+  // فحص سريع: هل الرسمة طلعت فاضية؟ (يصير لما ذاكرة الجهاز تمتلي)
+  const probe = document.createElement('canvas'); probe.width = 24; probe.height = 18;
+  const pg = probe.getContext('2d', { willReadFrequently: true });
+  R.isBlank = function (src, sx, sy, sw, sh) {
+    pg.clearRect(0, 0, 24, 18); pg.drawImage(src, sx, sy, sw, sh, 0, 0, 24, 18);
+    const d = pg.getImageData(0, 0, 24, 18).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) return false;
+    return true;
+  };
   // صور مقاتلي المباراة مفكوكة وجاهزة، عشان ما يفكها المتصفح وسط الضرب
   const ready = {};
   R.prepare = function (list) {
     if (!window.createImageBitmap) return;
     Object.keys(ready).forEach(id => { if (!list.includes(id)) { const o = ready[id]; delete ready[id]; if (o.a) o.a.close(); if (o.h) o.h.close(); } });
     list.forEach(id => {
+      if (atlas[id] && atlas[id].complete && !atlas[id].naturalWidth) atlas[id].src = `img/chars/${id}.webp?again=${Date.now()}`;
+      if (hurt[id] && hurt[id].complete && !hurt[id].naturalWidth) hurt[id].src = `img/chars/${id}_hurt.webp?again=${Date.now()}`;
       if (ready[id]) return; const o = ready[id] = {};
       const keep = k => b => { if (ready[id] === o) o[k] = b; else b.close(); };
-      createImageBitmap(atlas[id]).then(keep('a'), () => {}); createImageBitmap(hurt[id]).then(keep('h'), () => {});
+      createImageBitmap(atlas[id]).then(b => { if (R.isBlank(b, 0, 0, b.width / 4, 384)) b.close(); else keep('a')(b); }, () => {}); createImageBitmap(hurt[id]).then(keep('h'), () => {});
     });
   };
-  const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = src; });
+  // إذا صورة ما تحمّلت (نت ضعيف) نعيد المحاولة، وإلا يصير المقاتل ما يبين طول اللعب
+  const loadImg = src => new Promise(res => { let n = 0; const i = new Image(); i.onload = () => res(i); i.onerror = () => { if (++n < 4) setTimeout(() => { i.src = src + (src.includes('?') ? '&' : '?') + 'r=' + n; }, 800 * n); else res(i); }; i.src = src; });
   R.load = async function (cb) {
-    const jobs = []; const ids = Object.keys(D.chars);
-    ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
+    const jobs = []; const ids = Object.keys(D.chars), V = '?v=' + (window.MAJLIS_BUILD || '0');
+    ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp${V}`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp${V}`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
-    ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit', 'feast_fire', 'feast_helix', 'feast_foods'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp`).then(i => fxImg[k] = i)));
+    ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'tokhm_jar', 'tokhm_wave', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit', 'feast_fire', 'feast_helix', 'feast_foods'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp${V}`).then(i => fxImg[k] = i)));
     let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
     await Promise.all(jobs);
   };
@@ -67,21 +78,10 @@
     }
     return null;
   }
-  /* المشي والركض: الرسمات قليلة (أغلبهم رسمتين)، فنمشيها بإيقاع ثابت ونضيف ارتداد وميلان مستمر
-     ومزج قصير مع الرسمة اللي قبلها عشان ما تبين القفزة بين الرسمات */
+  /* المشي والركض: الرسمات نفسها بالترتيب وبإيقاع ثابت. بدون ارتداد ولا ضغط ولا ميلان (كانت تبين قفز) */
   function gait(id, name, t) {
-    const poses = [...new Set(D.chars[id].anims[name].frames)], n = poses.length, run = name === 'run';
-    const T = n > 2 ? n * (run ? 0.072 : 0.105) : (run ? 0.3 : 0.42);
-    const u = (t % T) / T, k = u * n, i = Math.floor(k) % n, into = k - Math.floor(k);
-    const hop = Math.sin(Math.PI * (n > 2 ? (u * 2) % 1 : into));   // 0 لحظة ما الرجل تلمس الأرض و1 بأعلى الخطوة
-    const amp = n > 2 ? (run ? 8 : 3) : (run ? 15 : 6);
-    const fade = n > 2 ? 0 : 0.42;   // أصحاب الرسمات الأكثر ما يحتاجون مزج (يبان كأنه ظل مزدوج)
-    return {
-      frame: poses[i], dx: 0, dy: -amp * hop, sq: 1 - (1 - hop) * (run ? 0.045 : 0.018),
-      lean: run ? 0.105 + 0.022 * Math.sin(u * Math.PI * 4) : name === 'walk' ? 0.028 * hop : -0.022 * hop,
-      ghost: into < fade ? poses[(i + n - 1) % n] : null, ga: fade ? 0.4 * (1 - into / fade) : 0,
-      dust: run && (n > 2 ? (u * 2) % 1 : into) < 0.55 ? (n > 2 ? (u * 2) % 1 : into) / 0.55 : null
-    };
+    const poses = [...new Set(D.chars[id].anims[name].frames)], per = name === 'run' ? 0.09 : name === 'backwalk' ? 0.16 : 0.14;
+    return { frame: poses[Math.floor(t / per) % poses.length], dx: 0, dy: 0, sq: 1 };
   }
   R.gait = gait;
   function poseOf(f) {
@@ -114,6 +114,7 @@
     const im = ready[id] && ready[id].a || atlas[id], iw = im && (im.naturalWidth || im.width); if (!iw) return;
     const cw = iw / 4, ox = cw === FW ? OX : 168;   // المقاتلون الجدد خاناتهم 512 عرض
     if (id === 'tokhm' && face < 0 && frame >= 27 && frame <= 29) frame = +frame + 5;   // لزقة «مهياوه» تنقرا صح وهو لاف يسار
+    if (Math.floor(frame / 4) * FW + FW > (im.naturalHeight || im.height)) frame = 0;
     const sx = (frame % 4) * cw, sy = Math.floor(frame / 4) * FW;
     ctx.save(); ctx.translate(x, y); ctx.scale(face, sq || 1);
     ctx.drawImage(im, sx, sy, cw, FW, -ox * s, -OY * s, cw * s, FW * s);
@@ -140,12 +141,6 @@
     ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
     ctx.drawImage(im, k * HW, 0, HW, HH, -HOX * s, -HOY * s, HW * s, HH * s);
     if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.8, glow * 5); ctx.drawImage(im, k * HW, 0, HW, HH, -HOX * s, -HOY * s, HW * s, HH * s); }
-    ctx.restore();
-  }
-
-  function dustPuff(ctx, x, y, k, s) {
-    ctx.save(); ctx.globalAlpha = 0.45 * (1 - k); ctx.fillStyle = '#e9dcc3';
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + (i - 1) * (9 + 14 * k) * s, y - (4 + i % 2 * 7 + 12 * k) * s, (5 + 7 * k - i) * s, 0, 7); ctx.fill(); }
     ctx.restore();
   }
 
@@ -193,7 +188,7 @@
   };
 
   function drawFighter(ctx, f, cam, floorY) {
-    const s = R.scale, p = poseOf(f);
+    const s = R.scale * (D.chars[f.id].size || 1), p = poseOf(f);
     const x = f.x - cam, gy = floorY;
     const lying = p.hurt >= 2 || p.lying;
     // ظل
@@ -205,10 +200,7 @@
     if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
     else {
       const sq = f.ducking && f.state === 'crouch' && !p.lying ? 0.6 : p.sq, px = x + p.dx * s * f.face + jx, py = gy - f.y + p.dy * s;   // ينزل راسه عن اللهيب
-      if (p.dust != null && f.y <= 0) dustPuff(ctx, px - f.face * 62 * s, gy, p.dust, s);
       ctx.save();
-      if (p.lean) { ctx.translate(px, py); ctx.rotate(p.lean * f.face); ctx.translate(-px, -py); }   // ميلان الجسم حول القدمين
-      if (p.ghost != null) { ctx.globalAlpha = p.ga; drawCell(ctx, f.id, p.ghost, px - f.face * 7 * s, py, s, f.face, 0, sq); ctx.globalAlpha = 1; }
       drawCell(ctx, f.id, p.frame, px, py, s, f.face, f.flash, sq);
       if (f.red) R.drawEyes(ctx, f.id, +p.frame, px, py, s, f.face, sq);
       ctx.restore();
@@ -232,7 +224,7 @@
     ctx.restore();
   }
   // شريط بعدد لقطات مختلف
-  const FRAMES = { aftan_fx1: 4, aftan_fx2: 4, tokhm_fx1: 4, tokhm_fx2: 4, khu_fx1: 4, khu_fx2: 4, bushafi_portal: 4, bushafi_pencil: 2, bushafi_vportal: 3, bushafi_beam: 3, bushafi_vhit: 2 };
+  const FRAMES = { aftan_fx1: 4, aftan_fx2: 4, tokhm_fx1: 4, tokhm_fx2: 4, tokhm_jar: 1, tokhm_wave: 4, khu_fx1: 4, khu_fx2: 4, bushafi_portal: 4, bushafi_pencil: 2, bushafi_vportal: 3, bushafi_beam: 3, bushafi_vhit: 2 };
   function sprite(ctx, key, i, x, y, scale, face, bottom, sy) {
     const im = fxImg[key]; if (!im || !im.naturalWidth) return;
     const n = FRAMES[key], w = im.naturalWidth / n, h = im.naturalHeight; i = Math.max(0, Math.min(n - 1, i | 0));
@@ -281,7 +273,10 @@
       for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(f.hx - cam - f.face * 30 + Math.cos(i * 2.3) * (14 + p * 60), floorY - 14 - Math.abs(Math.sin(i * 1.7)) * p * 46, 15 * a + 4, 0, 7); ctx.fill(); }
       ctx.restore(); return;
     }
-    if (f.kind === 'bottle') { if (f.hit) sprite(ctx, 'tokhm_fx1', Math.floor(p * 4), f.hx - cam - f.face * 20, cy, 0.85, f.face); return; }
+    if (f.kind === 'shatter') {   // الغرشة تنكسر: طشار شربت وزجاج
+      ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.2); sprite(ctx, 'tokhm_wave', p < 0.6 ? 0 : 3, x, floorY + 12, 0.6 + p * 0.3, f.face, true); ctx.restore(); return;
+    }
+    if (f.kind === 'burst-sherbet') { ctx.save(); ctx.globalAlpha = Math.min(1, a * 2); sprite(ctx, 'tokhm_wave', p < 0.55 ? 2 : 3, x, cy, 0.7 + p * 0.3, f.face); ctx.restore(); return; }
     if (f.kind === 'ground') { sprite(ctx, 'khu_fx1', [0, 2, 2, 3][Math.min(3, Math.floor(p * 4))], x + f.face * 70, floorY + 22, 0.9, f.face, true); sprite(ctx, 'khu_fx1', 1, x + f.face * 180, floorY + 4, 0.8 + p * 0.3, f.face); return; }
     if (f.kind === 'quake') {
       const i = Math.min(3, Math.floor(p * 4.4));
@@ -397,6 +392,16 @@
     const x = q.x - cam, y = floorY - q.y;
     if (q.kind === 'orange') orb(ctx, x, y, q.face, ['#fff3c8', '#ffa23a', '#e8501a'], 36);
     else if (q.kind === 'wave') wave(ctx, x, y, q);
+    else if (q.kind === 'sherbet') {
+      if (q.jar) {   // الغرشة وهي طايرة (ما نقلبها عشان الكتابة تنقرا صح)
+        const im = fxImg.tokhm_jar; if (!im || !im.naturalWidth) return;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(q.jar.t * 13 * q.face); ctx.drawImage(im, -im.naturalWidth * 0.3, -im.naturalHeight * 0.3, im.naturalWidth * 0.6, im.naturalHeight * 0.6); ctx.restore();
+      } else {       // موجة صغيرة سريعة
+        const g = Math.min(1, 0.45 + q.t * 6), bob = Math.sin(q.t * 34);
+        sprite(ctx, 'tokhm_wave', 2, x - q.face * 45, floorY + 12, 0.66 * g * (1 + bob * 0.05), q.face, true);
+        sprite(ctx, 'tokhm_wave', 1, x - q.face * 30, floorY - 84 * g + bob * 6, 0.72 * g, q.face);
+      }
+    }
     else if (q.kind === 'anchor') strip(ctx, 'anchor', Math.floor(q.t * 9) % 3, x, y, 0.72, q.face, false, q.t * 7);
     else if (q.kind === 'tanker') {
       const rise = Math.min(1, q.t / 0.16);   // تطلع من الموج وبعدين تنطلق

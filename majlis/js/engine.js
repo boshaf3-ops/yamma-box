@@ -4,6 +4,7 @@
 'use strict';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORLD = 1664, VIEW = 1280, STEP = 1 / 60;
+const MAX_GAP = 1000, EDGE = 140;   // أبعد مسافة بين المقاتلين، وأقل بُعد عن حافة الشاشة (محد يطلع برا الصورة)
 const COMBO_PAIRS = 2;
 const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pleft', 'pright'];
 
@@ -75,7 +76,8 @@ const SPECIAL = {
   // ===== الأشرار =====
   aftan: { combo: shot('slashwave', 760, 17, 1150), super: { fx: 'hurricane', reach: 1800, hit: [0.55], dmg: [30], stun: 0.5, push: 110, launch: 1.3, proj: { speed: 900, kind: 'hurricane', w: 110, top: 260 } } },
   tokhm: {
-    combo: { fx: 'bottle', reach: 260, min: 80, hit: [0.30], dmg: [21], stun: 0.46, push: 60, rush: [0.10, 0.34, 420] },
+    // يرمي غرشة «تخم شربتي»: تنكسر قدامه وتطلع منها موجة شربت سريعة
+    combo: { fx: 'bottle', reach: 900, hit: [0.30], dmg: [21], stun: 0.46, push: 60, proj: { speed: 1150, kind: 'sherbet', w: 85, top: 130, jar: { dist: 190, time: 0.2 } } },
     super: { fx: 'mahyawa', reach: 1800, hit: [0.46], dmg: [34], stun: 0.5, push: 120, launch: 1.3, proj: { speed: 1000, kind: 'mahyawa', w: 100, top: 230 } }
   },
   // الزلزال يضرب كل الأرض: اللي ما يقفز يطيح
@@ -175,7 +177,7 @@ class Match {
   jump(f, dir) {
     if (this.busy(f) || f.air) return false;
     const sp = f.state === 'run' ? 450 : 330;
-    f.state = 'jump'; f.t = 0; f.vy = -1040; f.jumpVx = dir * sp; f.airAtk = null; f.guard = false; f.buffer = null;
+    f.state = 'jump'; f.t = 0; f.vy = -1040 / Math.sqrt(this.sizeOf(f)); f.jumpVx = dir * sp; f.airAtk = null; f.guard = false; f.buffer = null;
     this.emit('jump', { slot: f.slot });
     return true;
   }
@@ -271,13 +273,16 @@ class Match {
     }
   }
 
+  /* المقاتل الضخم: ضربته توصل أبعد، وجسمه أعرض فيتصاب من أبعد */
+  sizeOf(f) { return this.data.chars[f.id].size || 1; }
+  reachOf(f, o, reach) { return reach > 600 ? reach : reach * (1 + (this.sizeOf(f) - 1) * 0.6) + (this.sizeOf(o) - 1) * 60; }
   /* خط الضربة عند لحظة التأثير */
   resolveHit(f, o, a, k) {
     const r = a.r, name = a.name, S = root.MAJLIS_SCALE || 1.25;
-    const mz = MUZZLE[f.id], cy = -mz[1] * S, mx = f.x + a.face * mz[0] * S;
+    const mz = MUZZLE[f.id], k2 = S * this.sizeOf(f), cy = -mz[1] * k2, mx = f.x + a.face * mz[0] * k2;
     if (BASIC[name]) {
       const dist = Math.abs(o.x - f.x);
-      const ok = dist <= r.reach && this.inFront(f, o, a.face) && o.y < (name === 'low' ? 60 : 110);
+      const ok = dist <= this.reachOf(f, o, r.reach) && this.inFront(f, o, a.face) && o.y < (name === 'low' ? 60 : 110);
       if (ok) this.strike(f, o, r, k, {});
       else this.emit('whiff', { slot: f.slot });
       return;
@@ -293,7 +298,7 @@ class Match {
       return;
     }
     if (r.quake) {
-      const near = dist <= r.reach && (r.reach > WORLD || this.inFront(f, o, a.face));
+      const near = dist <= this.reachOf(f, o, r.reach) && (r.reach > WORLD || this.inFront(f, o, a.face));
       this.fx.push({ kind: r.fx, x: f.x + a.face * 60, y: 0, tx: o.x, t: 0, life: name === 'super' ? 0.8 : 0.5, face: a.face });
       this.shake = Math.max(this.shake, name === 'super' ? 16 : 9); this.emit('quake', { slot: f.slot });
       if (near && o.y < 40) this.strike(f, o, r, k, { special: true, unblockable: name === 'super' });
@@ -302,6 +307,10 @@ class Match {
     if (r.proj) {
       const P = r.proj;
       const p = { x: P.back ? f.x - a.face * P.back : mx, y: P.ground ? 26 : P.floor ? 0 : cy, vx: a.face * P.speed, owner: f.slot, r, k, kind: P.kind, w: P.w || 55, top: P.ground ? 30 : P.top || 120, ground: !!P.ground, pierce: !!P.pierce, t: 0, life: r.reach / P.speed + 0.2, face: a.face };
+      if (P.jar) {   // الغرشة تطير مسافة قصيرة وتنكسر، ومنها تبدأ الموجة (إذا الخصم قريب تنكسر عنده)
+        const ahead = (o.x - f.x) * a.face, d = ahead > 0 ? Math.min(P.jar.dist, Math.max(40, ahead - 30)) : P.jar.dist;
+        p.jar = { t: 0, time: P.jar.time, x0: mx, y0: cy, x1: clamp(f.x + a.face * d, 0, WORLD) };
+      }
       if (P.arc) {   // ترتفع وتنزل على مكان الخصم لحظة الرمي
         const T = P.arc.time, tx = clamp(dist <= r.reach && this.inFront(f, o, a.face) ? o.x : f.x + a.face * 520, this.left, this.right);
         p.vx = (tx - mx) / T; p.g = P.arc.g; p.vy = (60 - cy + P.arc.g * T * T / 2) / T; p.life = 2;
@@ -319,7 +328,7 @@ class Match {
       this.streams.push({ kind: r.fx, owner: f.slot, face: a.face, x: mx, y: cy, t: 0, life: r.stream.life, half: r.stream.half, front: 0, arrived: -1, done: false, r, k });
       return;
     }
-    const hit = dist <= r.reach && this.inFront(f, o, a.face) && o.y < 100;
+    const hit = dist <= this.reachOf(f, o, r.reach) && this.inFront(f, o, a.face) && o.y < 100;
     const endX = r.full ? (a.face > 0 ? WORLD + 60 : -60) : hit ? o.x : f.x + a.face * r.reach;
     this.fx.push({ kind: r.fx, x: mx, y: cy, tx: endX, t: 0, life: r.hold || (name === 'super' ? 0.5 : 0.34), face: a.face, hit, hx: hit ? o.x : null });
     if (hit) this.strike(f, o, r, k, { special: true });
@@ -364,13 +373,13 @@ class Match {
         else if (dx) {
           const fwd = dx === f.face; const sp = fwd ? 275 : 225;
           const nx = clamp(f.x + dx * sp * dt, this.left, this.right);
-          if (Math.abs(nx - o.x) <= 1040 || Math.abs(nx - o.x) < Math.abs(f.x - o.x)) f.x = nx;
+          if (Math.abs(nx - o.x) <= MAX_GAP || Math.abs(nx - o.x) < Math.abs(f.x - o.x)) f.x = nx;
           if (f.state !== 'walk' || f.walkDir !== (fwd ? 1 : -1)) f.animT = 0; f.state = 'walk'; f.walkDir = fwd ? 1 : -1;
         } else { if (f.state !== 'idle') f.animT = 0; f.state = 'idle'; f.walkDir = 0; this.applyVx(f, dt, 18); }
         break;
       }
       case 'backdash': {
-        if (f.t < 0.40) { const nx = clamp(f.x - f.face * 520 * dt, this.left, this.right); if (Math.abs(nx - o.x) <= 1040) f.x = nx; }
+        if (f.t < 0.40) { const nx = clamp(f.x - f.face * 520 * dt, this.left, this.right); if (Math.abs(nx - o.x) <= MAX_GAP) f.x = nx; }
         if (f.t >= 0.52) { f.state = 'idle'; f.animT = 0; }
         break;
       }
@@ -400,12 +409,12 @@ class Match {
         if (this.freeze <= 0) this.handlePress(f, inp);
         f.vy += 2700 * dt; f.y -= f.vy * dt;     // y موجب = فوق الأرض
         f.x = clamp(f.x + f.jumpVx * dt, this.left, this.right);
-        if (Math.abs(f.x - o.x) > 1040 && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
+        if (Math.abs(f.x - o.x) > MAX_GAP && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
         if (f.airAtk) {
           const A = f.airAtk, r = A.r; A.t += dt;
           if (!A.done && A.t >= r.from && A.t <= r.to) {
             const dist = Math.abs(o.x - f.x), dy = f.y - o.y;
-            if (dist <= r.reach && this.inFront(f, o, A.face) && dy < 210 && dy > -60) { A.done = true; this.strike(f, o, r, 0, {}); }
+            if (dist <= this.reachOf(f, o, r.reach) && this.inFront(f, o, A.face) && dy < 210 && dy > -60) { A.done = true; this.strike(f, o, r, 0, {}); }
           }
           if (f.airAtk && A.t >= A.dur) f.airAtk = null;
         }
@@ -528,10 +537,11 @@ class Match {
       if (!a.air && !b.air || (Math.abs(a.y - b.y) < 60)) {
         const d = b.x - a.x, side = Math.sign(d) || 1;
         const lying = x => x.state === 'fall' || x.state === 'ko' || x.state === 'down' || x.state === 'getup';
-        if (Math.abs(d) < 74 && !lying(a) && !lying(b)) {
-          const push = (74 - Math.abs(d)) / 2;
+        const min = 74 * (this.sizeOf(a) + this.sizeOf(b)) / 2;
+        if (Math.abs(d) < min && !lying(a) && !lying(b)) {
+          const push = (min - Math.abs(d)) / 2;
           a.x = clamp(a.x - side * push, this.left, this.right); b.x = clamp(b.x + side * push, this.left, this.right);
-          if (Math.abs(b.x - a.x) < 74) { if (b.x >= this.right - 1) a.x = b.x - side * 74; else if (a.x <= this.left + 1) b.x = a.x + 74; }
+          if (Math.abs(b.x - a.x) < min) { if (b.x >= this.right - 1) a.x = b.x - side * min; else if (a.x <= this.left + 1) b.x = a.x + min; }
         }
       }
       // تدريب
@@ -558,11 +568,18 @@ class Match {
   }
   updateProjectiles(dt) {
     for (const p of this.proj) {
+      if (p.jar) {
+        const J = p.jar; J.t += dt; const u = Math.min(1, J.t / J.time);
+        p.x = J.x0 + (J.x1 - J.x0) * u; p.y = J.y0 + (30 - J.y0) * u * u + Math.sin(u * Math.PI) * 40;
+        if (u < 1) continue;
+        p.jar = null; p.y = 0; p.t = 0; this.shake = Math.max(this.shake, 7); this.emit('clang', { slot: p.owner });
+        this.fx.push({ kind: 'shatter', x: p.x, y: 0, tx: p.x, t: 0, life: 0.36, face: p.face });
+      }
       p.t += dt; p.x += p.vx * dt;
       if (p.g) { p.vy -= p.g * dt; p.y += p.vy * dt; }
       const tgt = this.f[1 - p.owner], att = this.f[p.owner];
       const level = p.g ? p.y - tgt.y < 250 && p.y - tgt.y > -20 : tgt.y < p.top;
-      if (!p.dead && !p.struck && Math.abs(tgt.x - p.x) < p.w && level && tgt.state !== 'fall' && tgt.state !== 'down' && tgt.state !== 'ko' && tgt.state !== 'getup' && tgt.invuln <= 0) {
+      if (!p.dead && !p.struck && Math.abs(tgt.x - p.x) < p.w + (this.sizeOf(tgt) - 1) * 60 && level && tgt.state !== 'fall' && tgt.state !== 'down' && tgt.state !== 'ko' && tgt.state !== 'getup' && tgt.invuln <= 0) {
         if (p.pierce) p.struck = true; else p.dead = true;
         this.strike(att, tgt, p.r, p.k, { special: true });
         this.fx.push({ kind: 'burst-' + p.kind, x: p.pierce ? tgt.x : p.x, y: p.pierce ? 110 : p.y, tx: p.x, t: 0, life: 0.28, face: p.face });
@@ -607,8 +624,17 @@ class Match {
   }
   afterStep(dt) {
     const a = this.f[0], b = this.f[1];
+    // الضربات القوية كانت تطيّر واحد برا الصورة: نرجّع اللي انضرب (أو الاثنين) لين المسافة تنشاف كلها
+    const gap = Math.abs(b.x - a.x) - MAX_GAP;
+    if (gap > 0) {
+      const L = a.x < b.x ? a : b, R = L === a ? b : a;
+      const hurt = f => f.state === 'fall' || f.state === 'down' || f.state === 'ko' || f.state === 'hit' || f.state === 'getup';
+      if (hurt(L) && !hurt(R)) L.x += gap; else if (hurt(R) && !hurt(L)) R.x -= gap; else { L.x += gap / 2; R.x -= gap / 2; }
+    }
     const tc = clamp((a.x + b.x) / 2 - VIEW / 2, 0, WORLD - VIEW);
     this.camera += (tc - this.camera) * (1 - Math.exp(-8 * dt));
+    // الكاميرا ما تتأخر لدرجة إن أحد يختفي
+    this.camera = clamp(clamp(this.camera, Math.max(a.x, b.x) - (VIEW - EDGE), Math.min(a.x, b.x) - EDGE), 0, WORLD - VIEW);
   }
 }
 

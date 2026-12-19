@@ -26,3 +26,19 @@
   window.MAJLIS_DATA = { frame: [384, 384], origin: [170, 326], chars,
     stages: [{"id": "living_room", "ar": "الصالة", "en": "Living Room", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "majlis", "ar": "المجلس", "en": "Majlis", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "kitchen", "ar": "المطبخ", "en": "Kitchen", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "rooftop", "ar": "السطح", "en": "Rooftop", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "courtyard", "ar": "الحوش", "en": "Courtyard", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "seef_mall", "ar": "مجمع السيف", "en": "Seef Mall", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "financial_harbour", "ar": "المرفأ المالي", "en": "Financial Harbour", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "bahrain_fort", "ar": "قلعة البحرين", "en": "Bahrain Fort", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "national_stadium", "ar": "الاستاد الوطني", "en": "National Stadium", "floorY": 620, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "al_salam_bank", "ar": "بنك السلام", "en": "Al Salam Bank", "floorY": 598, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "alba_factory", "ar": "مصنع ألبا", "en": "Alba Factory", "floorY": 598, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "bapco_refinery", "ar": "بابكو", "en": "Bapco Refinery", "floorY": 598, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "council_of_representatives", "ar": "مجلس النواب", "en": "Council of Representatives", "floorY": 598, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "kaaf_muharraq", "ar": "كاف المحرق", "en": "Kaaf Muharraq", "floorY": 598, "left": 100, "right": 1564, "spawn": [480, 1184]}, {"id": "primary_religious_institute", "ar": "المعهد الديني", "en": "Religious Institute", "floorY": 598, "left": 100, "right": 1564, "spawn": [480, 1184]}] };
 })();
+
+/* المشي: لكل مقاتل أربع رسمات بآخر الأطلس (خطوة، رجلين متقاربة، خطوة، رجلين متقاربة). الرقم = أول رسمة.
+   size = تكبير المقاتل (رسم ومدى ضرب). */
+(function () {
+  const D = window.MAJLIS_DATA;
+  const WALK = { solar: 24, flash: 24, gamer: 24, ember: 24, gale: 24, pixl: 24, alba: 24, ai: 24, rose: 24, feast: 64, ammar: 32, boku: 32, osama: 32, bushafi: 36, aftan: 32, tokhm: 36, khu: 32 };
+  Object.keys(WALK).forEach(id => {
+    const c = D.chars[id], n = WALK[id], f = [0, 0, 1, 1, 2, 2, 3, 3].map(k => String(n + k));
+    const A = Object.assign({}, c.anims, { walk: Object.assign({}, c.anims.walk, { frames: f }), backwalk: Object.assign({}, c.anims.backwalk, { frames: f.slice().reverse() }) });
+    if (id !== 'feast') A.run = Object.assign({}, c.anims.run, { frames: f });   // خالدن عنده رسمات ركض خاصة
+    c.anims = A;
+  });
+  D.chars.tokhm.size = 1.3; D.chars.khu.size = 1.45;
+  // كومبو تخم: يجهّز الغرشة ويرميها، ويده تكون فاضية بعد الرمي
+  D.chars.tokhm.anims = Object.assign({}, D.chars.tokhm.anims, { combo: Object.assign({}, D.chars.tokhm.anims.combo, { frames: ['16', '17', '18', '19', '6', '6', '7', '23'] }) });
+})();
