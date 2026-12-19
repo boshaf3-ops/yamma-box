@@ -220,3 +220,24 @@ html[data-device=phone] #pauseMenu button{font-size:2.8cqw}
 @keyframes flash{0%{opacity:.95}100%{opacity:0}}
 @keyframes burst{0%{opacity:1;transform:scale(.15) rotate(0)}100%{opacity:0;transform:scale(1.5) rotate(25deg)}}
 @keyframes wave{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(5)}}
+
+/* ---------- طور القصة ---------- */
+.tpanel .big.story{background:linear-gradient(#5b2aa8ee,#24104eee);border-color:#ffd25a}
+.tpanel .big.story:hover,.tpanel .big.story.focus{background:linear-gradient(#ffd25a,#ff7a1f)}
+#tMode,#tStory{gap:.9cqh}
+#tMode .big,#tStory .big{padding-top:0;padding-bottom:.4cqh;font-size:2.5cqw}
+#tMode .big small,#tStory .big small{font-size:1.15cqw;line-height:1.2}
+#s-story{display:block;background:none;padding:0;cursor:pointer}
+#stTalk{position:absolute;left:4cqw;right:4cqw;top:2.5cqh;display:flex;gap:1.6cqw;align-items:center;direction:rtl;text-align:right;background:#0a1030ee;border:.32cqw solid var(--acc,#ffd25a);border-radius:1.4cqw;padding:1.2cqh 1.8cqw;box-shadow:0 1cqh 3cqh #000a;animation:rise .18s ease-out}
+#stTalk img{width:10cqw;height:7.8cqw;object-fit:contain;object-position:bottom;background:linear-gradient(var(--acc),#0d1530);border-radius:.9cqw;flex:none}
+#stTalk img.red{background:linear-gradient(#ff2020,#300);filter:drop-shadow(0 0 1cqw #f00)}
+#stTalk b{display:block;font-size:2.1cqw;font-weight:1000;color:var(--acc,#ffd25a)}
+#stTalk p{margin:0;font-size:2.5cqw;font-weight:800;line-height:1.45;color:#fff}
+#stTalk i{position:absolute;left:1.6cqw;bottom:.6cqh;font-style:normal;font-size:1.6cqw;color:#ffd25a;animation:stbob .7s ease-in-out infinite alternate}
+@keyframes stbob{to{transform:translateY(-.6cqh)}}
+#stTitle{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:7cqw;font-weight:1000;color:#fff;-webkit-text-stroke:.35cqw #3a1200;paint-order:stroke fill;text-shadow:0 .6cqw 0 #0008;pointer-events:none;animation:ban2 .3s ease-out}
+.stbtns{position:absolute;left:1.4cqw;bottom:1.6cqh;display:flex;gap:1cqw}
+.stbtns button{font-size:1.4cqw;opacity:.8}
+html[data-device=phone] .stbtns button{font-size:2cqw;padding:.55em .9em}
+#s-vs .vside.red .bigface{filter:drop-shadow(0 0 1.6cqw #ff1a1a) drop-shadow(0 0 .5cqw #ff1a1a)}
+#face2.red{box-shadow:0 0 0 .25cqw #ff2a2a,0 0 1.4cqw #ff2a2a}

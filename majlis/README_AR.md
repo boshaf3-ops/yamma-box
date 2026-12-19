@@ -124,3 +124,6 @@ tests/            اختبار المحرك (deno run --allow-read tests/test_en
 كلها من OpenGameArt، وتغيّرت قوة الصوت وصيغة الملفات، والطويلة انقصت لدقيقتين.
 - CC0 (حرة): «Oriental Music C64 Style» و«Chilly Oriental» (skrjablin)، «Sandy Pit Holes» و«Arabian Style» (Tozan)، «Arabic / Eastern Electronic Synth» (agent178)، «Desert Loop» (iamoneabe)، «Egyptian Fortress Boss».
 - CC-BY (لازم ذكر الاسم): «Nomads» (elerya)، «Mirage» (syncopika)، «The Quest for The Golden Cat Idol» (Spring Spring)، «Rabat Robot» (joeBaxterWebb)، «Sand Scars» (Mid-Air Machine)، «Arabesque» (brainiac256)، «Epic Desert Boss Theme» (ProjectHelmet).
+
+## طور القصة (الدلة السحرية)
+من «لعبة جديدة» ← «القصة»: ١٦ معركة، تبدأ بجوجو، وكل مقاتل تحرّره يصير هو اللاعب، وبعدها تختار لاعبك ضد الأشرار الثلاثة (عفتان، تخم شربتي، خو السره). التقدّم ينحفظ على الجهاز. كل الحوار في js/story.js.

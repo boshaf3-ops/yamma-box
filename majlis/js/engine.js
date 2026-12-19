@@ -69,11 +69,25 @@ const SPECIAL = {
   osama: {
     combo: { fx: 'slash', reach: 240, min: 90, hit: [0.19, 0.44], dmg: [11, 12], stun: 0.45, push: 18, blade: true, rush: [0.02, 0.40, 520] },
     super: { fx: 'crescent', reach: 1800, hit: [0.39], dmg: [39], stun: 0.5, push: 110, launch: 1.3, proj: { speed: 1150, kind: 'crescent', w: 80, top: 230 } }
+  },
+  // بو شافع: أقلام من بوابة الآيباد / ليزر بنفسجي لآخر الساحة
+  bushafi: { combo: shot('pencil', 1800, 20, 1300), super: Object.assign(beam('vlaser', 1800, 36, 0.64, 90), { full: true, hold: 0.7 }) },
+  // ===== الأشرار =====
+  aftan: { combo: shot('slashwave', 760, 17, 1150), super: { fx: 'hurricane', reach: 1800, hit: [0.55], dmg: [30], stun: 0.5, push: 110, launch: 1.3, proj: { speed: 900, kind: 'hurricane', w: 110, top: 260 } } },
+  tokhm: {
+    combo: { fx: 'bottle', reach: 260, min: 80, hit: [0.30], dmg: [21], stun: 0.46, push: 60, rush: [0.10, 0.34, 420] },
+    super: { fx: 'mahyawa', reach: 1800, hit: [0.46], dmg: [34], stun: 0.5, push: 120, launch: 1.3, proj: { speed: 1000, kind: 'mahyawa', w: 100, top: 230 } }
+  },
+  // الزلزال يضرب كل الأرض: اللي ما يقفز يطيح
+  khu: {
+    combo: { fx: 'ground', reach: 300, hit: [0.40], dmg: [25], stun: 0.48, push: 80, launch: 1.2, quake: true },
+    super: { fx: 'quake', reach: 1800, hit: [0.92], dmg: [38], stun: 0.55, push: 90, launch: 1.45, quake: true, armor: 0.9 }
   }
 };
 /* نقطة خروج الطاقة من اليد/الفم (بيكسل داخل الإطار 384×384 نسبةً لمرجع القدمين) */
 const MUZZLE = { solar: [60, -118], flash: [55, -150], gamer: [55, -110], ember: [70, -118], gale: [70, -118],
-  pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [45, -168], ammar: [70, -110], boku: [30, -180], osama: [90, -112] };
+  pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [45, -168], ammar: [70, -110], boku: [30, -180], osama: [90, -112],
+  bushafi: [100, -170], aftan: [85, -140], tokhm: [135, -150], khu: [70, -80] };
 
 const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0 };
 
@@ -88,6 +102,7 @@ class Fighter {
     this.pairs = 0; this.lastPair = -9; this.pending = null; this.walkDir = 0;
     this.airAtk = null; this.jumpVx = 0; this.comboShown = 0;
     this.animT = 0; this.chain = 0; this.hard = false; this.guardT = 0; this.tapDir = 0; this.tapT = -9;
+    this.power = 1; this.tough = 1;
   }
   get air() { return this.y > 2; }
 }
@@ -115,6 +130,7 @@ class Match {
     const keepE = this.f ? [this.f[0].energy, this.f[1].energy] : [0, 0];
     this.f = [new Fighter(0, this.slots[0].id, sp[0], 1, this.slots[0].human), new Fighter(1, this.slots[1].id, sp[1], -1, this.slots[1].human)];
     this.f[0].energy = keepE[0]; this.f[1].energy = keepE[1];
+    this.f.forEach((f, i) => { f.power = this.slots[i].power || 1; f.tough = this.slots[i].tough || 1; f.red = !!this.slots[i].red; });
     if (this.training) { this.f[0].energy = 100; }
     this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.koStage = null;
     this.time = this.roundTime; this.phase = 'intro'; this.phaseT = 0; this.announced = 0;
@@ -199,7 +215,8 @@ class Match {
     if (tgt.state === 'down' || tgt.state === 'getup' || tgt.state === 'ko') return false;
     const dir = Math.sign(tgt.x - att.x) || att.face;
     const blocked = this.isBlocking(tgt) && !meta.unblockable;
-    let dmg = r.dmg[k % r.dmg.length]; if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
+    let dmg = r.dmg[k % r.dmg.length]; const scale = att.power * tgt.tough; if (scale !== 1) dmg = Math.max(1, Math.round(dmg * scale));
+    if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
     const special = !!meta.special;
     tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10; tgt.lastHit = this.now;
     if (!(att.action && att.action.name === 'super')) att.energy = clamp(att.energy + (special ? 6 : r.gain || 8), 0, 100);
@@ -273,6 +290,13 @@ class Match {
       const tx = clamp(near ? o.x : f.x + a.face * 320, this.left, this.right);
       this.meteors.push({ x: tx, t: 0, warn: 0.32, life: 0.72, struck: false, owner: f.slot, r, k, big: name === 'super', face: a.face });
       this.emit('meteor', { slot: f.slot });
+      return;
+    }
+    if (r.quake) {
+      const near = dist <= r.reach && (r.reach > WORLD || this.inFront(f, o, a.face));
+      this.fx.push({ kind: r.fx, x: f.x + a.face * 60, y: 0, tx: o.x, t: 0, life: name === 'super' ? 0.8 : 0.5, face: a.face });
+      this.shake = Math.max(this.shake, name === 'super' ? 16 : 9); this.emit('quake', { slot: f.slot });
+      if (near && o.y < 40) this.strike(f, o, r, k, { special: true, unblockable: name === 'super' });
       return;
     }
     if (r.proj) {
@@ -437,6 +461,8 @@ class Match {
     if (st.guard <= 0 && o.state === 'attack' && dist < 330 && this.rand() < D.block * dt * 6) st.guard = 0.35 + this.rand() * 0.3;
     const flame = this.streams.some(s => s.owner !== f.slot) || (o.id === 'feast' && o.state === 'attack' && o.action && (o.action.name === 'combo' || o.action.name === 'super'));
     if (st.guard <= 0 && flame && this.rand() < D.block * dt * 7) st.guard = 0.9;   // ينزل راسه عن اللهيب
+    const qa = o.state === 'attack' && o.action && o.action.r.quake && o.action.t > o.action.r.hit[0] - 0.22 && o.action.t < o.action.r.hit[0];
+    if (qa && !this.busy(f) && !f.air && dist < o.action.r.reach && this.rand() < D.block * dt * 14) { inp.up = 1; inp.pup = 1; return inp; }
     if (st.guard > 0 && !f.air) { inp.down = 1; return inp; }
     if (this.proj.some(p => p.ground && p.owner !== f.slot && Math.abs(p.x - f.x) < 230) && this.rand() < D.block * dt * 12) { inp.up = 1; inp.pup = 1; return inp; }
     if (this.busy(f) || f.air) return inp;

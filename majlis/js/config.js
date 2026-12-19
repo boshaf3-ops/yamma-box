@@ -3,7 +3,7 @@
    ============================================================
 
    • أسماء المقاتلين ثابتة (ما تتغير من داخل اللعبة).
-   • لا تغيّر المفاتيح solar / flash / gamer / ember / gale / pixl / alba / ai / rose / feast / ammar / boku / osama (هي أسماء ملفات الرسومات).
+   • لا تغيّر المفاتيح solar / flash / gamer / ember / gale / pixl / alba / ai / rose / feast / ammar / boku / osama / bushafi / aftan / tokhm / khu (هي أسماء ملفات الرسومات).
 */
 window.MAJLIS_CONFIG = {
   names: {
@@ -19,7 +19,12 @@ window.MAJLIS_CONFIG = {
     feast: { ar: 'خالدن',     en: 'Khalden'    },
     ammar: { ar: 'عمار',      en: 'Ammar'      },
     boku:  { ar: 'محمد بابكو', en: 'Mohd Bapco' },
-    osama: { ar: 'أسامة',     en: 'Osama'      }
+    osama: { ar: 'أسامة',     en: 'Osama'      },
+    bushafi: { ar: 'بو شافع', en: 'Bu Shafi'   },
+    // الأشرار (يطلعون في طور القصة بس)
+    aftan: { ar: 'عفتان', en: 'Aftan' },
+    tokhm: { ar: 'تخم شربتي', en: 'Tokhm Sharbati' },
+    khu:   { ar: 'خو السره', en: 'Khu Al Surra' }
   },
 
   // وصف الكومبو والسوبر يظهر في شاشة الاختيار
@@ -36,7 +41,11 @@ window.MAJLIS_CONFIG = {
     feast: { combo: 'لهيب لآخر الساحة (اقفز أو نزّل راسك)', super: 'لهيب عملاق فيه شاورما ودياي ولحم' },
     ammar: { combo: 'قفزة العجلة بالدراجة',                super: 'يندفع بالدراجة ويعبر خصمه' },
     boku:  { combo: 'يرمي مرساة السفينة',                  super: 'ناقلة بابكو العملاقة تعبر الساحة' },
-    osama: { combo: 'ضربتين بالكاتانا',                    super: 'هلال برق أزرق وأحمر لآخر الساحة' }
+    osama: { combo: 'ضربتين بالكاتانا',                    super: 'هلال برق أزرق وأحمر لآخر الساحة' },
+    bushafi: { combo: 'بوابة من الآيباد تطلق أقلام',        super: 'ليزر بنفسجي من بوابة الآيباد' },
+    aftan: { combo: 'الضربة الهوائية السريعة',              super: 'إعصار اليدين' },
+    tokhm: { combo: 'ضربة غرشة تخم شربتي',                 super: 'مدفع المهياوة' },
+    khu:   { combo: 'لكمة الانفجار الأرضي',                super: 'الزلزال العملاق (اقفز عشان تتفاداه)' }
   },
 
   // ---- التوازن والإحساس (غيّرها بحذر) ----

@@ -12,7 +12,10 @@
   const UI = { move: 0.25, select: 0.5, back: 0.45, pair: 0.3, noenergy: 0.6, vs: 0.9, ko: 1, win: 0.7, clash: 1 };
   // صوت اللاعب: كل لاعب له صوت واحد بالمرة، فالجديد يقطع القديم
   const voices = [null, null], until = [0, 0];
+  // الشخصيات الجديدة تستعير صوت مقاتل كبير
+  const VOICE_AS = { bushafi: 'boku', aftan: 'flash', tokhm: 'osama', khu: 'feast' };
   function voice(slot, who, kind) {
+    who = VOICE_AS[who] || who;
     const list = (clips['vo_' + who + '_' + kind] || []).filter(Boolean); if (!list.length || muted) return;
     const now = ctx.currentTime, weak = kind === 'atk' || kind === 'hurt';
     if (weak && now < until[slot]) return;                 // لا يتراكم ولا يقطع صرخة أقوى

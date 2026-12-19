@@ -24,7 +24,7 @@
     const jobs = []; const ids = Object.keys(D.chars);
     ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
-    ['anchor', 'tanker', 'tanker_l', 'crescent'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp`).then(i => fxImg[k] = i)));
+    ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp`).then(i => fxImg[k] = i)));
     let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
     await Promise.all(jobs);
   };
@@ -82,6 +82,7 @@
   function drawCell(ctx, id, frame, x, y, s, face, glow, sq) {
     const im = ready[id] && ready[id].a || atlas[id], iw = im && (im.naturalWidth || im.width); if (!iw) return;
     const cw = iw / 4, ox = cw === FW ? OX : 168;   // المقاتلون الجدد خاناتهم 512 عرض
+    if (id === 'tokhm' && face < 0 && frame >= 27 && frame <= 29) frame = +frame + 5;   // لزقة «مهياوه» تنقرا صح وهو لاف يسار
     const sx = (frame % 4) * cw, sy = Math.floor(frame / 4) * FW;
     ctx.save(); ctx.translate(x, y); ctx.scale(face, sq || 1);
     ctx.drawImage(im, sx, sy, cw, FW, -ox * s, -OY * s, cw * s, FW * s);
@@ -89,6 +90,20 @@
     ctx.restore();
   }
   R.drawCell = drawCell;
+  // العيون الحمرا للمسحور: توهج صغير فوق كل عين
+  let glowImg = null;
+  function eyeGlow() {
+    if (glowImg) return glowImg;
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(16, 16, 1, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, '#ff5040'); gr.addColorStop(0.34, '#ff0000ee'); gr.addColorStop(1, '#ff000000');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return glowImg = c;
+  }
+  R.drawEyes = function (ctx, id, frame, x, y, s, face, sq) {
+    const e = window.MAJLIS_EYES && window.MAJLIS_EYES[id], p = e && e[frame]; if (!p) return;
+    const im = atlas[id], cw = (im && im.naturalWidth || 2048) / 4, ox = cw === FW ? OX : 168, g = eyeGlow();
+    const r = (7.5 + Math.sin(performance.now() / 130) * 1.2) * s;
+    for (let i = 0; i < 4; i += 2) ctx.drawImage(g, x + (p[i] - ox) * s * face - r, y + (p[i + 1] - OY) * s * (sq || 1) - r, r * 2, r * 2);
+  };
   function drawHurt(ctx, id, k, x, y, s, face, glow) {
     const im = ready[id] && ready[id].h || hurt[id]; if (!im || !(im.naturalWidth || im.width)) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
@@ -104,9 +119,14 @@
     // ظل
     const h = Math.min(f.y, 320), sw = (lying ? 110 : 70) * s * (1 - h / 700);
     ctx.save(); ctx.globalAlpha = 0.34 * (1 - h / 500); ctx.fillStyle = '#05070f'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw, 12 * s * (1 - h / 900), 0, 0, 7); ctx.fill(); ctx.restore();
+    if (f.red) { ctx.save(); ctx.globalAlpha = 0.3 + 0.12 * Math.sin(performance.now() / 180); ctx.fillStyle = '#ff1a1a'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw * 1.35, 18 * s, 0, 0, 7); ctx.fill(); ctx.restore(); }
     const jx = (f.state === 'hit' || f.state === 'blockstun') && f.t < 0.12 ? (Math.random() - 0.5) * 5 : 0;
     if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
-    else drawCell(ctx, f.id, p.frame, x + p.dx * s * f.face + jx, gy - f.y + p.dy * s, s, f.face, f.flash, f.ducking && f.state === 'crouch' ? 0.6 : p.sq);   // ينزل راسه عن اللهيب
+    else {
+      const sq = f.ducking && f.state === 'crouch' ? 0.6 : p.sq, px = x + p.dx * s * f.face + jx, py = gy - f.y + p.dy * s;   // ينزل راسه عن اللهيب
+      drawCell(ctx, f.id, p.frame, px, py, s, f.face, f.flash, sq);
+      if (f.red) R.drawEyes(ctx, f.id, +p.frame, px, py, s, f.face, sq);
+    }
   }
 
   /* ---------- الساحة ---------- */
@@ -123,6 +143,29 @@
     ctx.save(); ctx.translate(x, y); ctx.scale(face, 1); if (rot) ctx.rotate(rot);
     ctx.drawImage(im, i * w, 0, w, h, -w * scale / 2, bottom ? -h * scale : -h * scale / 2, w * scale, h * scale);
     ctx.restore();
+  }
+  // شريط بعدد لقطات مختلف
+  const FRAMES = { aftan_fx1: 4, aftan_fx2: 4, tokhm_fx1: 4, tokhm_fx2: 4, khu_fx1: 4, khu_fx2: 4, bushafi_portal: 4, bushafi_pencil: 2, bushafi_vportal: 3, bushafi_beam: 3, bushafi_vhit: 2 };
+  function sprite(ctx, key, i, x, y, scale, face, bottom, sy) {
+    const im = fxImg[key]; if (!im || !im.naturalWidth) return;
+    const n = FRAMES[key], w = im.naturalWidth / n, h = im.naturalHeight; i = Math.max(0, Math.min(n - 1, i | 0));
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, sy || 1);
+    ctx.drawImage(im, i * w, 0, w, h, -w * scale / 2, bottom ? -h * scale : -h * scale / 2, w * scale, h * scale);
+    ctx.restore();
+  }
+  R.sprite = sprite; R.fxImg = fxImg;
+  // البوابات اللي تطلع من الآيباد وقت الكومبو والسوبر، وتنبيه الزلزال
+  function drawAura(ctx, m, f, cam, floorY) {
+    const a = f.state === 'attack' && f.action; if (!a) return;
+    const s = R.scale;
+    if (f.id === 'bushafi' && (a.name === 'combo' || a.name === 'super')) {
+      const sup = a.name === 'super', from = sup ? 0.2 : 0.15, to = sup ? 1.25 : 0.66; if (a.t < from || a.t > to) return;
+      const mz = E.MUZZLE.bushafi, i = Math.floor((a.t - from) / (sup ? 0.14 : 0.07));
+      sprite(ctx, sup ? 'bushafi_vportal' : 'bushafi_portal', sup ? Math.min(i, 2) : Math.min(i, 3), f.x - cam + a.face * (mz[0] + 8) * s, floorY - f.y + mz[1] * s, sup ? 1.15 : 0.95, a.face);
+    } else if (a.r.quake && a.name === 'super' && a.t < a.r.hit[0]) {
+      ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * Math.sin(a.t * 24); ctx.fillStyle = '#ffd25a'; ctx.strokeStyle = '#3a1200'; ctx.lineWidth = 8;
+      ctx.font = '900 54px Cairo, system-ui'; ctx.textAlign = 'center'; ctx.strokeText('⚠ اقفز!', 640, floorY - 330); ctx.fillText('⚠ اقفز!', 640, floorY - 330); ctx.restore();
+    }
   }
   /* ---------- المؤثرات ---------- */
   function zig(ctx, x0, y0, x1, y1, n, amp, seed) {
@@ -151,6 +194,14 @@
       for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(f.hx - cam - f.face * 30 + Math.cos(i * 2.3) * (14 + p * 60), floorY - 14 - Math.abs(Math.sin(i * 1.7)) * p * 46, 15 * a + 4, 0, 7); ctx.fill(); }
       ctx.restore(); return;
     }
+    if (f.kind === 'bottle') { if (f.hit) sprite(ctx, 'tokhm_fx1', Math.floor(p * 4), f.hx - cam - f.face * 20, cy, 0.85, f.face); return; }
+    if (f.kind === 'ground') { sprite(ctx, 'khu_fx1', [0, 2, 2, 3][Math.min(3, Math.floor(p * 4))], x + f.face * 70, floorY + 22, 0.9, f.face, true); sprite(ctx, 'khu_fx1', 1, x + f.face * 180, floorY + 4, 0.8 + p * 0.3, f.face); return; }
+    if (f.kind === 'quake') {
+      const i = Math.min(3, Math.floor(p * 4.4));
+      ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.2); sprite(ctx, 'khu_fx2', i, x, floorY - 14, 1.2 + p * 2.6, 1); ctx.restore();
+      [-420, -210, 210, 420].forEach((dx, n) => sprite(ctx, 'khu_fx1', [0, 2, 2, 3][Math.min(3, Math.floor(p * 4 + (Math.abs(dx) > 300 ? -0.6 : 0)))], x + dx, floorY + 20, 0.8, n % 2 ? 1 : -1, true));
+      return;
+    }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const k = f.kind;
     if (k === 'beam' || k === 'bigbeam' || k === 'pinkbeam') {
@@ -160,6 +211,13 @@
       ctx.globalAlpha = Math.min(1, a * 1.6); ctx.fillStyle = g; ctx.fillRect(x0, cy - hgt, len, hgt * 2);
       ctx.beginPath(); ctx.arc(x, cy, hgt * 0.9, 0, 7); ctx.fillStyle = c2; ctx.fill();
       if (f.hit) { ctx.beginPath(); ctx.arc(f.hx - cam, cy, hgt * 1.1 * (1 + p), 0, 7); ctx.fillStyle = c2; ctx.globalAlpha = a * 0.7; ctx.fill(); }
+    } else if (k === 'vlaser') {
+      const x0 = Math.min(x, tx), len = Math.abs(tx - x), hgt = 44 * (0.6 + 0.4 * a), dir = f.face;
+      const g = ctx.createLinearGradient(0, cy - hgt, 0, cy + hgt); g.addColorStop(0, '#0000'); g.addColorStop(0.3, '#8a3cff'); g.addColorStop(0.5, '#fff'); g.addColorStop(0.7, '#8a3cff'); g.addColorStop(1, '#0000');
+      ctx.globalAlpha = Math.min(1, a * 1.6); ctx.fillStyle = g; ctx.fillRect(x0, cy - hgt, len, hgt * 2);
+      ctx.globalCompositeOperation = 'source-over';
+      for (let d = 90, n = 0; d < len; d += 190, n++) sprite(ctx, 'bushafi_beam', (Math.floor(f.t * 16) + n) % 3, x + dir * d, cy, 1.05, dir);
+      sprite(ctx, 'bushafi_vhit', p < 0.6 ? 0 : 1, x, cy, 0.9, dir); if (f.hit) sprite(ctx, 'bushafi_vhit', p < 0.6 ? 0 : 1, f.hx - cam, cy, 1.3, dir);
     } else if (k === 'dash') {
       ctx.globalAlpha = a;
       for (let i = 0; i < 5; i++) { const yy = cy - 60 + i * 30; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - f.face * (90 + i * 26), yy); glowStroke(ctx, i % 2 ? '#ffd25a' : '#ff6a1f', 7 - i); }
@@ -189,7 +247,7 @@
       ctx.globalAlpha = Math.min(1, a * 1.8); const dir = f.face;
       for (let i = 0; i < 3; i++) { const px = x + (tx - x) * Math.min(1, p * 2 + 0.2) - dir * i * 30; ctx.beginPath(); ctx.arc(px - dir * 40, cy, 70 + i * 18 + p * 30, dir > 0 ? -1.1 : Math.PI - 1.1 + 2.2 - 2.2, dir > 0 ? 1.1 : Math.PI + 1.1); glowStroke(ctx, i ? '#9fffd8' : '#4dff9a', 9 - i * 2); }
     } else if (k.startsWith('burst-')) {
-      const c = { wave: '#58e0ff', orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3', anchor: '#dfe8ff', tanker: '#7fd6ff', crescent: '#ff5a7a' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
+      const c = { wave: '#58e0ff', orange: '#ffa04a', green: '#7dff6a', glasses: '#ffb02e', ingot: '#ffe27a', slab: '#ffb02e', bolt: '#b4ff39', petals: '#ff7ec3', anchor: '#dfe8ff', tanker: '#7fd6ff', crescent: '#ff5a7a', pencil: '#6fd8ff', slashwave: '#ff4655', hurricane: '#ff4655', mahyawa: '#aab4c4' }[k.slice(6)] || '#fff'; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = 8 * a + 2; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 + p * 70, 0, 7); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x - cam, cy, 20 * a, 0, 7); ctx.fill();
     }
     ctx.restore();
@@ -254,6 +312,10 @@
       const rise = Math.min(1, q.t / 0.16);   // تطلع من الموج وبعدين تنطلق
       ctx.save(); ctx.globalAlpha = rise; strip(ctx, q.face > 0 ? 'tanker' : 'tanker_l', q.t < 0.1 ? 0 : 1 + Math.floor(q.t * 11) % 3, x, floorY + 34 + (1 - rise) * 90, 2.7, 1, true); ctx.restore();
     } else if (q.kind === 'crescent') strip(ctx, 'crescent', q.t < 0.05 ? 0 : q.t < 0.1 ? 1 : 2, x, y, 1.05, q.face, false);
+    else if (q.kind === 'pencil') sprite(ctx, 'bushafi_pencil', 1, x, y, 1.15, q.face);
+    else if (q.kind === 'slashwave') sprite(ctx, 'aftan_fx1', 1 + Math.floor(q.t * 14) % 2, x, y, 0.62, q.face);
+    else if (q.kind === 'hurricane') sprite(ctx, 'aftan_fx2', q.t < 0.07 ? 0 : 1 + Math.floor(q.t * 14) % 2, x, y, 0.85, q.face);
+    else if (q.kind === 'mahyawa') sprite(ctx, 'tokhm_fx2', q.t < 0.06 ? 0 : 1, x, y, 0.85, q.face);
     else if (q.kind === 'green') orb(ctx, x, y, q.face, ['#f0ffd8', '#7dff4a', '#1ea84a'], 36);
     else if (q.kind === 'glasses') {
       orb(ctx, x, y, q.face, ['#fff3c8', '#ff9a1f', '#e8401a'], 34);
@@ -322,6 +384,7 @@
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
     const order = m.f.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
     for (const f of order) drawFighter(ctx, f, cam, floorY);
+    for (const f of m.f) drawAura(ctx, m, f, cam, floorY);
     for (const q of m.meteors) drawMeteor(ctx, q, cam, floorY);
     for (const f of m.fx) drawFx(ctx, f, cam, floorY);
     for (const q of m.proj) drawProj(ctx, q, cam, floorY);

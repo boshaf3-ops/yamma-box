@@ -8,7 +8,7 @@ function run(m,sec,i1,i2,each){for(let t=0;t<sec;t+=1/60){m.step(1/60,[i1&&i1(t)
 const P=(o)=>Object.assign({},E.IN0,o);
 const once=o=>{let d=false;return ()=>{if(d)return;d=true;return P(o)}};
 const ready=(a='solar',b='flash',tr=true,h2=false,d=120)=>{const m=mk(a,b,tr,h2);run(m,2.65);assert.equal(m.phase,'fight');m.f[0].x=600;m.f[1].x=600+d;return m};
-assert.equal(IDS.length,13);
+assert.equal(IDS.length,17);
 // basic hits
 for(const [o,dmg] of [[{psquare:1},6],[{pcircle:1},9],[{psquare:1,down:1},11],[{pcircle:1,down:1},8]]){
   const m=ready(); run(m,.8,once(o)); assert.equal(100-m.f[1].hp,dmg,JSON.stringify(o)); }
@@ -21,7 +21,7 @@ assert(falls>0,'5th punch knocks down'); run(m,3); assert.equal(m.f[1].state,'id
 // blocked combo: no fall
 m=mk('flash','solar',true,true);run(m,2.65);m.f[0].x=600;m.f[1].x=800;let fell=false;run(m,2,once({pcombo:1}),()=>P({down:1}),x=>{if(x.f[1].state==='fall')fell=true});assert(!fell&&m.f[1].hp<100&&m.f[1].hp>90,'blocked combo '+m.f[1].hp);
 // every fighter: combo & super land, full damage, and knock down after the last hit
-const DMG={solar:[21,37],flash:[19,38],gamer:[21,36],ember:[20,35],gale:[20,37],pixl:[20,30],alba:[22,36],ai:[20,36],rose:[20,35],feast:[21,36],ammar:[22,35],boku:[23,37],osama:[23,39]};
+const DMG={solar:[21,37],flash:[19,38],gamer:[21,36],ember:[20,35],gale:[20,37],pixl:[20,30],alba:[22,36],ai:[20,36],rose:[20,35],feast:[21,36],ammar:[22,35],boku:[23,37],osama:[23,39],bushafi:[20,36],aftan:[17,30],tokhm:[21,34],khu:[25,38]};
 for(const c of IDS){ for(const [j,mv] of ['combo','super'].entries()){
   const m=ready(c,'flash',false,false,300); m.f[1].x=900; m.slots[1].human=true; m.f[0].energy=100; let fell=false;
   run(m,3.5,once(mv==='combo'?{pcombo:1}:{ptriangle:1}),null,x=>{if(x.f[1].state==='fall')fell=true});
