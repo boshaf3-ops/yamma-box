@@ -80,6 +80,7 @@
 
   let logoY = 472;
   window.MajlisTitle = {
+    logo,
     /* lift: كم يرتفع الشعار لما تطلع الأزرار تحته */
     draw(ctx, t, lift) {
       logoY += (472 - (lift || 0) - logoY) * 0.2;

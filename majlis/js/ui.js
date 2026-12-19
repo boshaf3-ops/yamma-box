@@ -99,10 +99,23 @@
     S.step = step; $('#pressAny').hidden = step !== 'press'; $('#tMenu').hidden = step !== 'menu'; $('#tMode').hidden = step !== 'mode'; $('#tStory').hidden = step !== 'story';
     if (S.screen === 'title') refreshFocus();
   }
-  function pressAny() { if (S.step !== 'press') return; A.unlock(); A.play('select'); S.titleT0 = Math.min(S.titleT0, performance.now() - 2000); S.lockUntil = performance.now() + 250; titleStep('menu'); }
+  const INTRO = window.MajlisIntro;
+  function pressAny() {
+    if (S.step === 'intro') { if (performance.now() - S.introT0 > 450) endIntro(); return; }
+    if (S.step !== 'press') return;
+    A.unlock(); S.lockUntil = performance.now() + 250;
+    if (!S.introDone) { S.introT0 = performance.now(); INTRO.start(); A.music('title'); titleStep('intro'); return; }   // أول مرة: المقدمة والأغنية
+    A.play('select'); S.titleT0 = Math.min(S.titleT0, performance.now() - 2000); titleStep('menu');
+  }
+  // بعد الانفجار (أو إذا ضغط يتخطى): الواجهة تنزل وبعدها الأزرار
+  function endIntro() {
+    if (S.introDone) return;
+    S.introDone = true; S.titleT0 = performance.now(); S.lockUntil = performance.now() + 900;
+    setTimeout(() => { if (S.screen === 'title' && S.step === 'intro') titleStep('menu'); }, 800);
+  }
   function toMenu() {
     setTimeout(checkUpdate, 300);
-    STORY.stop(); endMatch(); A.music('title'); S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
+    STORY.stop(); endMatch(); A.music('title'); S.introDone = true; S.titleT0 = performance.now() - 2000; show('s-title'); titleStep('menu'); I.setTwoPlayers(false);
   }
   function openSelect(mode) {
     S.mode = mode; layout();
@@ -112,7 +125,7 @@
     clearTimeout(S.duoT); S.sel = { phase: 'p1', p1: a, p2: b, cur: tileOf(a), cur2: tileOf(b), lock: [false, false] }; show('s-select'); setupSelect(); A.music('select'); A.play('choose');
   }
   $('#s-title').addEventListener('click', e => {
-    if (S.step === 'press') { pressAny(); return; }
+    if (S.step === 'press' || S.step === 'intro') { pressAny(); return; }
     const b = e.target.closest('button[data-act]'); if (!b || performance.now() < S.lockUntil) return; A.unlock(); A.play('select');
     const a = b.dataset.act;
     if (a === 'new') titleStep('mode');
@@ -508,7 +521,7 @@
     A.unlock();
     if (SET.editing) { if (e.code === 'Escape') SET.closeEditor(false); return; }
     if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter' || e.code === 'Escape') { e.target.blur(); } return; }
-    if (S.screen === 'title' && S.step === 'press') { e.preventDefault(); pressAny(); return; }
+    if (S.screen === 'title' && (S.step === 'press' || S.step === 'intro')) { e.preventDefault(); if (!e.repeat) pressAny(); return; }
     if (S.screen === 'fight') {
       if (e.code === 'Escape' || e.code === 'KeyP') { pause(); e.preventDefault(); }
       if (e.code === 'KeyR' && S.match && S.match.training) { const m = S.match; m.startRound(); m.phase = 'fight'; m.f[0].energy = 100; }
@@ -545,7 +558,7 @@
     let stepped = 0;
     const m = S.match;
     // يد التحكم في القوائم
-    if (S.screen === 'title' && S.step === 'press') { if (I.anyPadButton()) { I.menuPad(); pressAny(); } }
+    if (S.screen === 'title' && (S.step === 'press' || S.step === 'intro')) { if (I.anyPadButton()) { I.menuPad(); pressAny(); } }
     else if (S.screen !== 'fight') { for (const { a, p } of I.menuPad()) { if (S.vsOn) { clearTimeout(S.vsT); beginFight(); break; } if (S.screen === 'story') { if (a === 'ok') STORY.advance(); else if (a === 'back') STORY.skip(); } else if (duo()) duoAct(padOwner(p, a), a); else menuAction(a); } }
     else { I.menuPad(); if (I.anyPadStart() && !S.padStartHeld) { S.padStartHeld = true; pause(); } }   // نتابع اليد وقت القتال عشان ضغطة الإيقاف ما تنحسب مرتين
     if (!I.anyPadStart()) S.padStartHeld = false;
@@ -566,7 +579,11 @@
     if (S.screen === 'story') STORY.tick(ctx, dt);
     else if (m && (S.screen === 'fight' || S.screen === 'pause')) { if (stepped || S.paused) R.drawMatch(ctx, m, S.vfx); }   // شاشات 120 ما نعيد رسم نفس اللقطة
     else if (m && (S.screen === 'vs' || S.screen === 'result')) { R.drawStage(ctx, m.stage, m.camera); ctx.fillStyle = '#04060fb0'; ctx.fillRect(0, 0, 1280, 720); }
-    else if (S.screen === 'title') TITLE.draw(ctx, (now - S.titleT0) / 1000, S.step === 'mode' ? 190 : S.step === 'story' ? 170 : S.step === 'menu' ? 50 : 0);
+    else if (S.screen === 'title') {
+      if (!S.introDone && S.step === 'press') INTRO.waiting(ctx, now / 1000);
+      else if (!S.introDone && S.step === 'intro') { const t = (now - S.introT0) / 1000; INTRO.frame(ctx, t); if (t >= INTRO.LEN) endIntro(); }
+      else { TITLE.draw(ctx, (now - S.titleT0) / 1000, S.step === 'mode' ? 190 : S.step === 'story' ? 170 : S.step === 'menu' ? 50 : 0); INTRO.after(ctx, (now - S.titleT0) / 1000); }
+    }
     else R.drawBackdrop(ctx, now / 1000, S.backdropStage);
     R.tickPreviews(now);
   }
