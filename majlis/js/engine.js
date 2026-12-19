@@ -77,13 +77,13 @@ const SPECIAL = {
   aftan: { combo: shot('slashwave', 760, 17, 1150), super: { fx: 'hurricane', reach: 1800, hit: [0.55], dmg: [30], stun: 0.5, push: 110, launch: 1.3, proj: { speed: 900, kind: 'hurricane', w: 110, top: 260 } } },
   tokhm: {
     // يرمي غرشة «تخم شربتي»: تنكسر قدامه وتطلع منها موجة شربت سريعة
-    combo: { fx: 'bottle', reach: 900, hit: [0.30], dmg: [21], stun: 0.46, push: 60, proj: { speed: 1150, kind: 'sherbet', w: 85, top: 130, jar: { dist: 190, time: 0.2 } } },
+    combo: { fx: 'bottle', reach: 900, hit: [0.30], dmg: [21], stun: 0.46, push: 60, proj: { speed: 900, kind: 'sherbet', w: 60, top: 65, jar: { dist: 190, time: 0.2 } } },
     super: { fx: 'mahyawa', reach: 1800, hit: [0.46], dmg: [34], stun: 0.5, push: 120, launch: 1.3, proj: { speed: 1000, kind: 'mahyawa', w: 100, top: 230 } }
   },
-  // الزلزال يضرب كل الأرض: اللي ما يقفز يطيح
+  // الكومبو: انفجارات تمشي بالأرض لين توصل تحت الخصم. السوبر: زلزال يهز المكان، واللي على الأرض يروح ¾ دمه (fixed = ما تتغير بقوة الزعيم)
   khu: {
-    combo: { fx: 'ground', reach: 300, hit: [0.40], dmg: [25], stun: 0.48, push: 80, launch: 1.2, quake: true },
-    super: { fx: 'quake', reach: 1800, hit: [0.92], dmg: [38], stun: 0.55, push: 90, launch: 1.45, quake: true, armor: 0.9 }
+    combo: { fx: 'trail', reach: 1800, hit: [0.40], dmg: [25], stun: 0.48, push: 80, launch: 1.2, trail: { step: 105, every: 0.075, warn: 0.25 } },
+    super: { fx: 'quake', reach: 1800, hit: [0.92], dmg: [75], fixed: true, stun: 0.55, push: 90, launch: 1.45, quake: true, armor: 0.9 }
   }
 };
 /* نقطة خروج الطاقة من اليد/الفم (بيكسل داخل الإطار 384×384 نسبةً لمرجع القدمين) */
@@ -119,8 +119,8 @@ class Match {
     this.stage = this.data.stages[opts.stage || 0];
     this.slots = [opts.p1, opts.p2];
     this.score = [0, 0]; this.round = 0; this.draws = 0; this.matchWinner = -1;
-    this.events = []; this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = [];
-    this.now = 0; this.held = [{}, {}]; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.camera = (WORLD - VIEW) / 2;
+    this.events = []; this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.trails = [];
+    this.now = 0; this.held = [{}, {}]; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.quakeT = 0; this.camera = (WORLD - VIEW) / 2;
     this.ai = [{ t: 0, hold: 0, guard: 0, plan: null }, { t: 0, hold: 0, guard: 0, plan: null }];
     this.startRound();
   }
@@ -134,7 +134,7 @@ class Match {
     this.f[0].energy = keepE[0]; this.f[1].energy = keepE[1];
     this.f.forEach((f, i) => { f.power = this.slots[i].power || 1; f.tough = this.slots[i].tough || 1; f.red = !!this.slots[i].red; f.aura = this.slots[i].aura || 0; });
     if (this.training) { this.f[0].energy = 100; }
-    this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.koStage = null;
+    this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.trails = []; this.koStage = null;
     this.time = this.roundTime; this.phase = 'intro'; this.phaseT = 0; this.announced = 0;
     this.camera = clamp((sp[0] + sp[1]) / 2 - VIEW / 2, 0, WORLD - VIEW);
     this.emit('round', { n: this.round });
@@ -210,7 +210,7 @@ class Match {
     if (tgt.state === 'down' || tgt.state === 'getup' || tgt.state === 'ko') return false;
     const dir = Math.sign(tgt.x - att.x) || att.face;
     const blocked = this.isBlocking(tgt) && !meta.unblockable;
-    let dmg = r.dmg[k % r.dmg.length]; const scale = att.power * tgt.tough; if (scale !== 1) dmg = Math.max(1, Math.round(dmg * scale));
+    let dmg = r.dmg[k % r.dmg.length]; const scale = r.fixed ? 1 : att.power * tgt.tough; if (scale !== 1) dmg = Math.max(1, Math.round(dmg * scale));
     if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
     const special = !!meta.special;
     tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10; tgt.lastHit = this.now;
@@ -249,7 +249,7 @@ class Match {
     if (this.training) { t.hp = 0; t.refill = 1.6; return; }
     if (this.phase === 'ko' || this.phase === 'roundend') return;
     this.phase = 'ko'; this.koStage = 'freeze'; this.phaseT = 0; this.koSlot = t.slot; this.hitstop = 0; this.freeze = 0;
-    this.proj = []; this.meteors = []; this.locks = []; this.streams = [];
+    this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.trails = [];
     this.emit('ko', { slot: t.slot });
   }
   koStep(dt) {
@@ -290,10 +290,15 @@ class Match {
       this.emit('meteor', { slot: f.slot });
       return;
     }
+    if (r.trail) {
+      this.trails.push({ owner: f.slot, r, k, dir: a.face, x: clamp(f.x + a.face * 110, this.left, this.right), t: 0, next: 0, warn: -1 });
+      this.shake = Math.max(this.shake, 9); this.emit('quake', { slot: f.slot });
+      return;
+    }
     if (r.quake) {
       const near = dist <= this.reachOf(f, o, r.reach) && (r.reach > WORLD || this.inFront(f, o, a.face));
       this.fx.push({ kind: r.fx, x: f.x + a.face * 60, y: 0, tx: o.x, t: 0, life: name === 'super' ? 0.8 : 0.5, face: a.face });
-      this.shake = Math.max(this.shake, name === 'super' ? 16 : 9); this.emit('quake', { slot: f.slot });
+      this.shake = Math.max(this.shake, name === 'super' ? 16 : 9); if (name === 'super') this.quakeT = 1.1; this.emit('quake', { slot: f.slot });
       if (near && o.y < 40) this.strike(f, o, r, k, { special: true, unblockable: name === 'super' });
       return;
     }
@@ -466,7 +471,8 @@ class Match {
     const qa = o.state === 'attack' && o.action && o.action.r.quake && o.action.t > o.action.r.hit[0] - 0.22 && o.action.t < o.action.r.hit[0];
     if (qa && !this.busy(f) && !f.air && dist < o.action.r.reach && this.rand() < D.block * dt * 14) { inp.up = 1; inp.pup = 1; return inp; }
     if (st.guard > 0 && !f.air) { inp.down = 1; return inp; }
-    if (this.proj.some(p => p.ground && p.owner !== f.slot && Math.abs(p.x - f.x) < 230) && this.rand() < D.block * dt * 12) { inp.up = 1; inp.pup = 1; return inp; }
+    if (this.trails.some(q => q.owner !== f.slot && q.warn >= 0 && Math.abs(q.x - f.x) < 150) && !f.air && this.rand() < D.block * dt * 14) { inp.up = 1; inp.pup = 1; return inp; }
+    if (this.proj.some(p => (p.ground || p.top <= 80) && p.owner !== f.slot && Math.abs(p.x - f.x) < 230) && this.rand() < D.block * dt * 12) { inp.up = 1; inp.pup = 1; return inp; }
     if (this.busy(f) || f.air) return inp;
     if (st.hold > 0) { st.hold -= dt; if (st.plan === 'run') { walk(dir); inp.run = 1; if (dist < 200) st.hold = 0; } else if (st.plan === 'in') walk(dir); else if (st.plan === 'out') walk(-dir); return inp; }
     if (st.t > 0) return inp;
@@ -489,7 +495,7 @@ class Match {
   /* ---------- الخطوة الرئيسية ---------- */
   step(dt, inputs) {
     dt = clamp(dt, 0, 0.05); this.events = [];
-    this.now += dt; this.shake = Math.max(0, this.shake - dt * 30);
+    this.now += dt; this.shake = Math.max(0, this.shake - dt * 30); this.quakeT = Math.max(0, this.quakeT - dt);
     this.fx = this.fx.filter(f => (f.t += dt) < f.life);
     this.phaseT += dt;
     const ins = [inputs && inputs[0] || IN0, inputs && inputs[1] || IN0];
@@ -525,6 +531,7 @@ class Match {
       }
       this.updateProjectiles(d2);
       this.updateStreams(d2);
+      this.updateTrails(d2);
       // فصل المقاتلين
       const a = this.f[0], b = this.f[1];
       if (!a.air && !b.air || (Math.abs(a.y - b.y) < 60)) {
@@ -556,8 +563,26 @@ class Match {
     const a = this.f[0].hp, b = this.f[1].hp;
     this.emit('timeup');
     if (a === b) { this.phase = 'draw'; this.phaseT = 0; this.draws++; this.emit('draw'); this.round--; return; }
-    const loser = a > b ? 1 : 0; this.koSlot = loser; this.phase = 'ko'; this.koStage = 'down'; this.phaseT = 0; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.emit('ko', { slot: loser, time: true });
+    const loser = a > b ? 1 : 0; this.koSlot = loser; this.phase = 'ko'; this.koStage = 'down'; this.phaseT = 0; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.trails = []; this.emit('ko', { slot: loser, time: true });
     this.f.forEach(x => { if (x.state !== 'jump') { x.state = 'idle'; x.action = null; } x.guard = false; });
+  }
+  /* سلسلة الانفجارات: تمشي خطوة خطوة صوب الخصم، ولما توصله تعلّم مكانه لحظة وبعدين تنفجر (ينقفز) */
+  updateTrails(dt) {
+    for (const q of this.trails) {
+      const T = q.r.trail, tgt = this.f[1 - q.owner], att = this.f[q.owner]; q.t += dt;
+      if (q.warn < 0) {
+        if ((q.next -= dt) > 0) continue; q.next = T.every;
+        if ((tgt.x - q.x) * q.dir <= T.step * 0.6 || q.t > 2.5) { q.x = tgt.x; q.warn = T.warn; continue; }
+        this.fx.push({ kind: 'erupt', x: q.x, y: 0, tx: q.x, t: 0, life: 0.42, face: q.dir });
+        q.x += q.dir * T.step; this.shake = Math.max(this.shake, 5); this.emit('thud', { slot: q.owner });
+      } else if ((q.warn -= dt) <= 0) {
+        q.done = true;
+        this.fx.push({ kind: 'blast', x: q.x, y: 0, tx: q.x, t: 0, life: 0.7, face: q.dir });
+        this.shake = Math.max(this.shake, 16); this.quakeT = Math.max(this.quakeT, 0.35); this.emit('blast', { slot: q.owner });
+        if (Math.abs(tgt.x - q.x) < 110 + (this.sizeOf(tgt) - 1) * 60 && tgt.y < 70) this.strike(att, tgt, q.r, q.k, { special: true });
+      }
+    }
+    this.trails = this.trails.filter(q => !q.done);
   }
   updateProjectiles(dt) {
     for (const p of this.proj) {

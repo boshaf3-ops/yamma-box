@@ -284,9 +284,24 @@
       ctx.restore(); return;
     }
     if (f.kind === 'shatter') {   // الغرشة تنكسر: طشار شربت وزجاج
-      ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.2); sprite(ctx, 'tokhm_wave', p < 0.6 ? 0 : 3, x, floorY + 12, 0.6 + p * 0.3, f.face, true); ctx.restore(); return;
+      ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.2); sprite(ctx, 'tokhm_wave', p < 0.6 ? 0 : 3, x, floorY + 8, 0.36 + p * 0.18, f.face, true); ctx.restore(); return;
     }
-    if (f.kind === 'burst-sherbet') { ctx.save(); ctx.globalAlpha = Math.min(1, a * 2); sprite(ctx, 'tokhm_wave', p < 0.55 ? 2 : 3, x, cy, 0.7 + p * 0.3, f.face); ctx.restore(); return; }
+    if (f.kind === 'burst-sherbet') { ctx.save(); ctx.globalAlpha = Math.min(1, a * 2); sprite(ctx, 'tokhm_wave', p < 0.55 ? 2 : 3, x, cy, 0.42 + p * 0.18, f.face); ctx.restore(); return; }
+    if (f.kind === 'erupt') {   // انفجار صغير من السلسلة: شق بالأرض وبعدين يطلع
+      ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.4);
+      sprite(ctx, 'khu_fx1', 1, x, floorY + 6, 0.5, f.face);
+      sprite(ctx, 'khu_fx1', p < 0.2 ? 0 : p < 0.65 ? 2 : 3, x, floorY + 16, 0.62 + Math.sin(Math.min(1, p * 2) * 1.57) * 0.22, f.face, true);
+      ctx.restore(); return;
+    }
+    if (f.kind === 'blast') {   // الانفجار الكبير تحت الخصم
+      ctx.save(); ctx.globalAlpha = Math.min(1, a * 2.2);
+      sprite(ctx, 'khu_fx2', p < 0.25 ? 1 : p < 0.7 ? 2 : 3, x, floorY - 6, 0.8 + p * 0.55, 1);
+      const i = p < 0.6 ? 2 : 3, big = 1.15 + Math.sin(Math.min(1, p * 2.2) * 1.57) * 0.55;
+      sprite(ctx, 'khu_fx1', i, x - 92, floorY + 24, big * 0.62, -1, true); sprite(ctx, 'khu_fx1', i, x + 92, floorY + 24, big * 0.62, 1, true);
+      sprite(ctx, 'khu_fx1', i, x, floorY + 24, big, f.face, true);
+      if (p < 0.3) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8 * (1 - p / 0.3); const g = ctx.createRadialGradient(x, floorY - 70, 6, x, floorY - 70, 230); g.addColorStop(0, '#fff7d0'); g.addColorStop(0.4, '#ffa02e'); g.addColorStop(1, '#ff5a0000'); ctx.fillStyle = g; ctx.fillRect(x - 230, floorY - 300, 460, 340); }
+      ctx.restore(); return;
+    }
     if (f.kind === 'ground') { sprite(ctx, 'khu_fx1', [0, 2, 2, 3][Math.min(3, Math.floor(p * 4))], x + f.face * 70, floorY + 22, 0.9, f.face, true); sprite(ctx, 'khu_fx1', 1, x + f.face * 180, floorY + 4, 0.8 + p * 0.3, f.face); return; }
     if (f.kind === 'quake') {
       const i = Math.min(3, Math.floor(p * 4.4));
@@ -408,8 +423,8 @@
         ctx.save(); ctx.translate(x, y); ctx.rotate(q.jar.t * 13 * q.face); ctx.drawImage(im, -im.naturalWidth * 0.3, -im.naturalHeight * 0.3, im.naturalWidth * 0.6, im.naturalHeight * 0.6); ctx.restore();
       } else {       // موجة صغيرة سريعة
         const g = Math.min(1, 0.45 + q.t * 6), bob = Math.sin(q.t * 34);
-        sprite(ctx, 'tokhm_wave', 2, x - q.face * 45, floorY + 12, 0.66 * g * (1 + bob * 0.05), q.face, true);
-        sprite(ctx, 'tokhm_wave', 1, x - q.face * 30, floorY - 84 * g + bob * 6, 0.72 * g, q.face);
+        sprite(ctx, 'tokhm_wave', 2, x - q.face * 24, floorY + 8, 0.34 * g * (1 + bob * 0.05), q.face, true);
+        sprite(ctx, 'tokhm_wave', 1, x - q.face * 16, floorY - 40 * g + bob * 3, 0.36 * g, q.face);
       }
     }
     else if (q.kind === 'anchor') strip(ctx, 'anchor', Math.floor(q.t * 9) % 3, x, y, 0.72, q.face, false, q.t * 7);
@@ -483,8 +498,18 @@
     try { fn(ctx, a, b, c, d); } catch (e) { if (!warned) { warned = true; console.error('draw', e); } }
     ctx.restore(); clean(ctx);
   }
+  /* علامة على الأرض قبل انفجار السلسلة */
+  function drawTrailMark(ctx, q, cam, floorY) {
+    if (q.warn < 0) return;
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(q.t * 40); ctx.strokeStyle = '#ffb02e'; ctx.fillStyle = 'rgba(255,90,0,.3)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.ellipse(q.x - cam, floorY + 4, 105, 20, 0, 0, 7); ctx.fill(); ctx.stroke();
+  }
   R.drawMatch = function (ctx, m, vfx) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); clean(ctx);
+    if (m.quakeT > 0) {   // الزلزال يهز المكان كله (مكبّر شوي عشان ما تبين أطراف فاضية)
+      const amp = Math.min(13, m.quakeT * 16);
+      ctx.setTransform(1.04, 0, 0, 1.04, -25.6 + (Math.random() - 0.5) * 2 * amp, -14.4 + (Math.random() - 0.5) * 1.4 * amp);
+    }
     const floorY = m.stage.floorY, sh = m.shake > 0 ? (Math.random() - 0.5) * m.shake * 2 : 0;
     const cam = m.camera + sh;
     drawStage(ctx, m.stage, cam);
@@ -499,6 +524,7 @@
     }
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
     const order = m.f.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
+    for (const q of m.trails) safe(drawTrailMark, ctx, q, cam, floorY);
     for (const f of order) safe(drawFighter, ctx, f, cam, floorY);
     for (const f of m.f) safe(drawAura, ctx, m, f, cam, floorY);
     for (const q of m.meteors) safe(drawMeteor, ctx, q, cam, floorY);

@@ -398,6 +398,7 @@
         case 'clang': { const fx = (KIT[m.f[e.slot].id] || {}).clang; if (fx) A.play(fx); break; }
         case 'pair': A.play('pair'); break;
         case 'quake': A.play('iron_slam'); A.play('thud'); break;
+        case 'blast': A.play('boom_big'); break;
         case 'noenergy': A.play('noenergy'); toast('الطاقة أقل من 75%'); break;
         case 'hits': { const el = $('#hits' + (e.slot + 1)); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300); break; }
         case 'jump': case 'dash': A.play('jump'); break; case 'meteor': A.play('zap'); break; case 'land': A.play('land'); break; case 'thud': A.play('thud'); break;
