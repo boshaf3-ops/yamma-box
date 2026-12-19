@@ -577,6 +577,7 @@
     } else acc = 0;
 
     // رسم
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;   // كل لقطة تبدأ نظيفة
     if (S.screen === 'story') STORY.tick(ctx, dt);
     else if (m && (S.screen === 'fight' || S.screen === 'pause')) { if (stepped || S.paused) R.drawMatch(ctx, m, S.vfx); }   // شاشات 120 ما نعيد رسم نفس اللقطة
     else if (m && (S.screen === 'vs' || S.screen === 'result')) { R.drawStage(ctx, m.stage, m.camera); ctx.fillStyle = '#04060fb0'; ctx.fillRect(0, 0, 1280, 720); }

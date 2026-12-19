@@ -434,7 +434,7 @@
       ctx.beginPath(); ctx.moveTo(-w / 2 + 12, -h / 2); ctx.lineTo(w / 2 - 12, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     } else if (q.kind === 'bolt') {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 3; i++) { glowLine(ctx, i % 2 ? '#c36bff' : '#b4ff39', 5 - i); zig(ctx, x - q.face * 130, floorY - 8 - i * 6, x + q.face * 18, floorY - 14 - i * 22, 8, 17, q.t * 60 + i); }
+      for (let i = 0; i < 3; i++) { zig(ctx, x - q.face * 130, floorY - 8 - i * 6, x + q.face * 18, floorY - 14 - i * 22, 8, 17, q.t * 60 + i); glowStroke(ctx, i % 2 ? '#c36bff' : '#b4ff39', 5 - i); }
       ctx.restore(); orb(ctx, x, floorY - 26, q.face, ['#ffffff', '#b4ff39', '#9b3cff'], 30);
     } else if (q.kind === 'petals') {
       orb(ctx, x, y, q.face, ['#ffffff', '#ff7ec3', '#e8318a'], 34);
@@ -474,7 +474,17 @@
   }
 
   /* ---------- مشهد القتال كامل ---------- */
+  /* كل رسمة محمية لوحدها: إذا مؤثر تعطّل ما يطيّح باقي الرسم.
+     (خطأ وسط رسمة متوهجة كان يترك الفرشاة على وضع الإضاءة، فتبيضّ الشاشة وتختفي الشخصيات وتظل جذي) */
+  let warned = false;
+  const clean = ctx => { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; };
+  function safe(fn, ctx, a, b, c, d) {
+    ctx.save();
+    try { fn(ctx, a, b, c, d); } catch (e) { if (!warned) { warned = true; console.error('draw', e); } }
+    ctx.restore(); clean(ctx);
+  }
   R.drawMatch = function (ctx, m, vfx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); clean(ctx);
     const floorY = m.stage.floorY, sh = m.shake > 0 ? (Math.random() - 0.5) * m.shake * 2 : 0;
     const cam = m.camera + sh;
     drawStage(ctx, m.stage, cam);
@@ -489,13 +499,13 @@
     }
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
     const order = m.f.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
-    for (const f of order) drawFighter(ctx, f, cam, floorY);
-    for (const f of m.f) drawAura(ctx, m, f, cam, floorY);
-    for (const q of m.meteors) drawMeteor(ctx, q, cam, floorY);
-    for (const f of m.fx) drawFx(ctx, f, cam, floorY);
-    for (const q of m.proj) drawProj(ctx, q, cam, floorY);
-    for (const q of m.streams) drawStream(ctx, q, cam, floorY);
-    for (const v of vfx) drawSpark(ctx, v, cam);
+    for (const f of order) safe(drawFighter, ctx, f, cam, floorY);
+    for (const f of m.f) safe(drawAura, ctx, m, f, cam, floorY);
+    for (const q of m.meteors) safe(drawMeteor, ctx, q, cam, floorY);
+    for (const f of m.fx) safe(drawFx, ctx, f, cam, floorY);
+    for (const q of m.proj) safe(drawProj, ctx, q, cam, floorY);
+    for (const q of m.streams) safe(drawStream, ctx, q, cam, floorY);
+    for (const v of vfx) safe(drawSpark, ctx, v, cam);
   };
 
   /* ---------- خلفية القائمة (عرض الشخصيات على الجانبين) ---------- */
