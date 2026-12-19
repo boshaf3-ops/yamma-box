@@ -24,7 +24,7 @@
     const jobs = []; const ids = Object.keys(D.chars);
     ids.forEach(id => { jobs.push(loadImg(`img/chars/${id}.webp`).then(i => atlas[id] = i)); jobs.push(loadImg(`img/chars/${id}_hurt.webp`).then(i => hurt[id] = i)); jobs.push(loadImg(`img/chars/${id}_portrait.webp`).then(i => portrait[id] = i)); });
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
-    ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp`).then(i => fxImg[k] = i)));
+    ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit', 'feast_fire', 'feast_helix', 'feast_foods'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp`).then(i => fxImg[k] = i)));
     let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
     await Promise.all(jobs);
   };
@@ -54,7 +54,21 @@
   const stand = (f, t) => ({ frame: D.chars[f.id].anims.idle.frames[0], dx: 0, dy: 0, sq: breath(t + f.slot * 0.9) });
   const guardPose = f => hold(f, f.low ? 'low_guard' : 'guard', f.guardT);
 
+  // المقاتل اللي عنده رسومات تألم وسقوط ونهوض بالأطلس (مثل خالدن) نعرضها بدل رسمات التألم الخمس
+  function fullPose(f) {
+    const A = D.chars[f.id].anims; if (!A.knockdown) return null;
+    const nth = (name, i) => ({ frame: A[name].frames[i], dx: 0, dy: 0, sq: 1, lying: name !== 'hit_reaction' && i >= 4 && name !== 'prone_dodge' });
+    switch (f.state) {
+      case 'hit': { const k = f.t / Math.max(0.2, f.t + Math.max(0, f.stun)); return nth('hit_reaction', Math.min(7, Math.floor(k * 8))); }
+      case 'fall': return nth('knockdown', f.t < 0.012 ? 0 : f.t < 0.055 ? 1 : f.t < 0.16 ? 2 : f.vy < 0 ? 3 : 4);
+      case 'down': case 'ko': return nth('knockdown', f.t < 0.135 ? 5 : f.t < 0.26 ? 6 : 7);
+      case 'getup': { const i = Math.min(6, Math.floor(f.t / 0.42 * 7)); return nth('getup', i); }
+      case 'crouch': return f.ducking && !f.low ? { frame: A.prone_dodge.frames[f.animT < 0.06 ? 2 : 3], dx: 0, dy: 0, sq: 1, lying: true } : null;
+    }
+    return null;
+  }
   function poseOf(f) {
+    const full = fullPose(f); if (full) return full;
     switch (f.state) {
       case 'idle': return f.guard ? guardPose(f) : stand(f, f.animT);
       case 'walk': return f.guard ? guardPose(f) : loop(f, f.walkDir >= 0 ? 'walk' : 'backwalk', f.animT);
@@ -115,7 +129,7 @@
   function drawFighter(ctx, f, cam, floorY) {
     const s = R.scale, p = poseOf(f);
     const x = f.x - cam, gy = floorY;
-    const lying = p.hurt >= 2;
+    const lying = p.hurt >= 2 || p.lying;
     // ظل
     const h = Math.min(f.y, 320), sw = (lying ? 110 : 70) * s * (1 - h / 700);
     ctx.save(); ctx.globalAlpha = 0.34 * (1 - h / 500); ctx.fillStyle = '#05070f'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw, 12 * s * (1 - h / 900), 0, 0, 7); ctx.fill(); ctx.restore();
@@ -123,7 +137,7 @@
     const jx = (f.state === 'hit' || f.state === 'blockstun') && f.t < 0.12 ? (Math.random() - 0.5) * 5 : 0;
     if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
     else {
-      const sq = f.ducking && f.state === 'crouch' ? 0.6 : p.sq, px = x + p.dx * s * f.face + jx, py = gy - f.y + p.dy * s;   // ينزل راسه عن اللهيب
+      const sq = f.ducking && f.state === 'crouch' && !p.lying ? 0.6 : p.sq, px = x + p.dx * s * f.face + jx, py = gy - f.y + p.dy * s;   // ينزل راسه عن اللهيب
       drawCell(ctx, f.id, p.frame, px, py, s, f.face, f.flash, sq);
       if (f.red) R.drawEyes(ctx, f.id, +p.frame, px, py, s, f.face, sq);
     }
@@ -252,37 +266,40 @@
     }
     ctx.restore();
   }
-  /* لهيب خالد: خط مستقيم من الفم لآخر الساحة */
+  /* لهيب خالد: من الفم لآخر الساحة. رسمة الحزمة مقسومة ثلاث: بداية ووسط يتكرر ورأس */
   const FLAME_LINE = 205;
+  // وسط اللهيب بحواف ناعمة عشان التكرار ما يبين (ينبني مرة وحدة)
+  const tiles = {};
+  function midTile(key, im, a, m) {
+    if (tiles[key]) return tiles[key];
+    const c = document.createElement('canvas'); c.width = m; c.height = im.naturalHeight; const g = c.getContext('2d');
+    g.drawImage(im, a, 0, m, c.height, 0, 0, m, c.height); g.globalCompositeOperation = 'destination-in';
+    const gr = g.createLinearGradient(0, 0, m, 0); gr.addColorStop(0, '#0000'); gr.addColorStop(0.4, '#000'); gr.addColorStop(0.6, '#000'); gr.addColorStop(1, '#0000');
+    g.fillStyle = gr; g.fillRect(0, 0, m, c.height); return tiles[key] = c;
+  }
   function drawStream(ctx, q, cam, floorY) {
     const x0 = q.x - cam, dir = q.face, big = q.kind === 'feastfire', len = q.front;
-    if (len < 4) return;
+    const im = fxImg[big ? 'feast_helix' : 'feast_fire']; if (len < 4 || !im || !im.naturalWidth) return;
     const fade = Math.min(1, (q.life - q.t) / 0.14), y0 = floorY - q.y, y1 = floorY - FLAME_LINE;
-    const mid = d => y0 + (y1 - y0) * Math.min(1, d / 170), half = d => q.half * Math.min(1, 0.2 + d / 190) * (0.35 + 0.65 * fade);
-    const step = 30, pts = []; for (let d = 0; d < len; d += step) pts.push(d); pts.push(len);
-    ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * fade;
-    [['#d9320f', 1.22, 0.34], ['#ff6a14', 0.98, 0.28], ['#ffac22', 0.7, 0.22], ['#ffe04d', 0.44, 0.18], ['#fffbe0', 0.19, 0.12]].forEach(([col, w, wob], j) => {
-      const edge = (d, up) => mid(d) + up * half(d) * w * (1 + wob * Math.sin(d * 0.045 - q.t * 42 + j * 1.7 + up) + (((d / step) | 0) % 2 ? wob : -wob * 0.4));
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, y0);
-      for (const d of pts) ctx.lineTo(x0 + dir * d, edge(d, -1));
-      ctx.quadraticCurveTo(x0 + dir * (len + half(len) * w * 1.5), mid(len), x0 + dir * len, edge(len, 1));
-      for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(x0 + dir * pts[i], edge(pts[i], 1));
-      ctx.closePath(); ctx.fill();
-    });
-    // ألسنة تتطاير فوق وتحت
-    for (let i = 0; i < len / 70; i++) {
-      const d = ((i * 70 + q.t * 900) % Math.max(1, len)), up = i % 2 ? 1 : -1, h = half(d), bx = x0 + dir * d, by = mid(d) + up * h * 0.95;
-      ctx.fillStyle = i % 3 ? '#ff8a18' : '#e8401a'; ctx.beginPath(); ctx.moveTo(bx - dir * 20, by - up * 8); ctx.quadraticCurveTo(bx + dir * 6, by + up * h * 0.25, bx - dir * 40, by + up * h * 0.6); ctx.quadraticCurveTo(bx + dir * 14, by + up * h * 0.55, bx + dir * 24, by - up * 8); ctx.fill();
+    const mid = d => y0 + (y1 - y0) * Math.min(1, d / 170);
+    const iw = im.naturalWidth, ih = im.naturalHeight, h = q.half * (big ? 4.1 : 2.7) * (0.55 + 0.45 * fade), k = (big ? 1.05 : 1.1);
+    const a = Math.round(iw * (big ? 0.24 : 0.3)), c = Math.round(iw * (big ? 0.34 : 0.3)), m = iw - a - c;   // مقاطع الرسمة
+    const head = Math.min(c * k, len * 0.6), tail = Math.min(a * k, len - head);
+    ctx.save(); ctx.translate(x0, 0); ctx.scale(dir, 1); ctx.globalAlpha = 0.3 + 0.7 * fade;
+    // البداية مايلة من الفم لخط اللهيب
+    ctx.save(); ctx.translate(0, y0); ctx.transform(1, (mid(tail) - y0) / Math.max(1, tail), 0, 1, 0, 0); ctx.drawImage(im, 0, 0, a, ih, 0, -h / 2, tail + 1, h); ctx.restore();
+    // الوسط يتكرر متداخل ويمشي للأمام
+    const end = len - head * 0.7, step = m * k * 0.5, tile = midTile(big ? 'b' : 's', im, a, m);
+    if (end > tail * 0.6) for (let d = tail * 0.6 - step + (q.t * 700) % step; d < end - step; d += step) { const dy = mid(Math.max(tail, d + step)), w = 1 + 0.06 * Math.sin(d * 0.05 - q.t * 30); ctx.drawImage(tile, d, dy - h * w / 2, step * 2, h * w); }
+    ctx.drawImage(im, iw - c, 0, c, ih, len - head - 1, mid(len - head / 2) - h / 2, head + 1, h);
+    // السوبر: الأكل يدور لولب حوالين النار
+    const fd = fxImg.feast_foods;
+    if (big && fd && fd.naturalWidth) for (let i = 0; i < 8; i++) {
+      const t = q.t - i * 0.025; if (t < 0) continue;
+      const d = (t * 900 + i * 140) % 1120 + 60; if (d > len) continue;
+      const sz = (i === 7 ? 62 : 48), y = mid(d) + Math.sin(i * 0.785 + d / 1800 * 1.35 * 6.283 + q.t * 9) * 68;
+      ctx.save(); ctx.translate(d, y); ctx.rotate(Math.sin(q.t * 8 + i) * 0.45); ctx.drawImage(fd, i * 100, 0, 100, 100, -sz / 2, -sz / 2, sz, sz); ctx.restore();
     }
-    if (big) for (let i = 0; i < 9; i++) { const d = ((i * 150 + q.t * 1100) % 1350); if (d > len || d < 60) continue; food(ctx, i % 3, x0 + dir * d, mid(d) + Math.sin(i * 2.4 + q.t * 11) * half(d) * 0.7, q.t * 9 + i); }
-    ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x0, y0, 2, x0, y0, q.half); g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#ffc23a88'); g.addColorStop(1, '#ff6a1400'); ctx.fillStyle = g; ctx.fillRect(x0 - q.half, y0 - q.half, q.half * 2, q.half * 2);
-    ctx.restore();
-  }
-  function food(ctx, kind, x, y, rot) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.lineWidth = 3; ctx.strokeStyle = '#4a2408';
-    if (kind === 0) { ctx.fillStyle = '#f0d9a0'; ctx.fillRect(-24, -11, 48, 22); ctx.strokeRect(-24, -11, 48, 22); ctx.fillStyle = '#3f9b3a'; ctx.fillRect(12, -9, 10, 8); ctx.fillStyle = '#c0392b'; ctx.fillRect(12, 1, 10, 8); }
-    else if (kind === 1) { ctx.fillStyle = '#c9702c'; ctx.beginPath(); ctx.ellipse(-4, 0, 17, 13, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff6e0'; ctx.fillRect(12, -4, 16, 8); ctx.beginPath(); ctx.arc(29, -5, 5, 0, 7); ctx.arc(29, 5, 5, 0, 7); ctx.fill(); }
-    else { ctx.fillStyle = '#8a3b22'; ctx.beginPath(); ctx.ellipse(0, 0, 21, 14, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#f3c9a8'; ctx.beginPath(); ctx.arc(-6, -2, 4, 0, 7); ctx.fill(); }
     ctx.restore();
   }
   function orb(ctx, x, y, face, c, rad) {

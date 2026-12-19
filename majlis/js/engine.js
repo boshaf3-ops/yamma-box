@@ -86,7 +86,7 @@ const SPECIAL = {
 };
 /* نقطة خروج الطاقة من اليد/الفم (بيكسل داخل الإطار 384×384 نسبةً لمرجع القدمين) */
 const MUZZLE = { solar: [60, -118], flash: [55, -150], gamer: [55, -110], ember: [70, -118], gale: [70, -118],
-  pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [45, -168], ammar: [70, -110], boku: [30, -180], osama: [90, -112],
+  pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [30, -205], ammar: [70, -110], boku: [30, -180], osama: [90, -112],
   bushafi: [100, -170], aftan: [85, -140], tokhm: [135, -150], khu: [70, -80] };
 
 const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0 };
