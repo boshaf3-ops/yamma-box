@@ -130,7 +130,7 @@ class Match {
     const keepE = this.f ? [this.f[0].energy, this.f[1].energy] : [0, 0];
     this.f = [new Fighter(0, this.slots[0].id, sp[0], 1, this.slots[0].human), new Fighter(1, this.slots[1].id, sp[1], -1, this.slots[1].human)];
     this.f[0].energy = keepE[0]; this.f[1].energy = keepE[1];
-    this.f.forEach((f, i) => { f.power = this.slots[i].power || 1; f.tough = this.slots[i].tough || 1; f.red = !!this.slots[i].red; });
+    this.f.forEach((f, i) => { f.power = this.slots[i].power || 1; f.tough = this.slots[i].tough || 1; f.red = !!this.slots[i].red; f.aura = this.slots[i].aura || 0; });
     if (this.training) { this.f[0].energy = 100; }
     this.fx = []; this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.koStage = null;
     this.time = this.roundTime; this.phase = 'intro'; this.phaseT = 0; this.announced = 0;

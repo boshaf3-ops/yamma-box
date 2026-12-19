@@ -149,6 +149,49 @@
     ctx.restore();
   }
 
+  /* وهج قوة الدلة: المستوى 1 وهج ذهبي خفيف، المستوى 2 ذروة قوته (أحمر وبنفسجي وشرار) */
+  const auraImgs = {};
+  function auraImg(color) {
+    if (auraImgs[color]) return auraImgs[color];
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, `rgba(${color},.95)`); gr.addColorStop(0.45, `rgba(${color},.5)`); gr.addColorStop(1, `rgba(${color},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return auraImgs[color] = c;
+  }
+  R.drawAura = function (ctx, level, x, y, s, front) {
+    const t = performance.now() / 1000, beat = Math.sin(t * (level > 1 ? 11 : 4));
+    ctx.save();   // رسم عادي مو جمع ألوان، عشان يبين حتى على خلفية المجلس الفاتحة
+    if (!front) {
+      if (level > 1) {
+        const w = (370 + beat * 30) * s, h = (440 + beat * 40) * s;
+        ctx.globalAlpha = 1; ctx.drawImage(auraImg('255,0,50'), x - w / 2, y - h * 0.82, w, h); ctx.drawImage(auraImg('150,0,60'), x - w / 2, y - h * 0.82, w, h);
+        ctx.globalAlpha = 0.8; ctx.drawImage(auraImg('70,0,130'), x - w * 0.36, y - h, w * 0.72, h);
+        ctx.globalAlpha = 0.9; ctx.drawImage(auraImg('255,40,20'), x - 150 * s, y - 26 * s, 300 * s, 52 * s);
+      } else {
+        const w = (270 + beat * 14) * s, h = (350 + beat * 18) * s;
+        ctx.globalAlpha = 0.68 + beat * 0.08; ctx.drawImage(auraImg('255,165,0'), x - w / 2, y - h * 0.84, w, h);
+      }
+    } else {
+      // شرر صاعد
+      const n = level > 1 ? 16 : 6;
+      for (let i = 0; i < n; i++) {
+        const k = (t * (0.6 + (i % 4) * 0.17) + i * 0.173) % 1, px = x + Math.sin(i * 2.7 + t * 2) * (40 + i % 5 * 18) * s, py = y - k * (level > 1 ? 310 : 230) * s;
+        ctx.globalAlpha = (1 - k) * 0.9; ctx.fillStyle = level > 1 ? (i % 2 ? '#ff2a1a' : '#8a1fd0') : (i % 2 ? '#ff9d00' : '#ffd23a');
+        ctx.fillRect(px, py, (3 + i % 3) * s, (5 + i % 3 * 2) * s);
+      }
+      if (level > 1) {   // صواعق حول جسمه
+        let q = Math.floor(t * 16) * 7 + 1; const rnd = () => (q = (q * 9301 + 49297) % 233280) / 233280;
+        for (let b = 0; b < 5; b++) {
+          const side = b % 2 ? 1 : -1; let px = x + side * (30 + rnd() * 70) * s, py = y - (60 + rnd() * 220) * s;
+          ctx.beginPath(); ctx.moveTo(px, py);
+          for (let i = 0; i < 5; i++) { px += (rnd() - 0.5 + side * 0.15) * 46 * s; py += (rnd() - 0.4) * 44 * s; ctx.lineTo(px, py); }
+          ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 10 * s; ctx.stroke();
+          ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s; ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  };
+
   function drawFighter(ctx, f, cam, floorY) {
     const s = R.scale, p = poseOf(f);
     const x = f.x - cam, gy = floorY;
@@ -158,6 +201,7 @@
     ctx.save(); ctx.globalAlpha = 0.34 * (1 - h / 500); ctx.fillStyle = '#05070f'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw, 12 * s * (1 - h / 900), 0, 0, 7); ctx.fill(); ctx.restore();
     if (f.red) { ctx.save(); ctx.globalAlpha = 0.3 + 0.12 * Math.sin(performance.now() / 180); ctx.fillStyle = '#ff1a1a'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw * 1.35, 18 * s, 0, 0, 7); ctx.fill(); ctx.restore(); }
     const jx = (f.state === 'hit' || f.state === 'blockstun') && f.t < 0.12 ? (Math.random() - 0.5) * 5 : 0;
+    if (f.aura) R.drawAura(ctx, f.aura, x, gy - f.y, s, false);
     if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
     else {
       const sq = f.ducking && f.state === 'crouch' && !p.lying ? 0.6 : p.sq, px = x + p.dx * s * f.face + jx, py = gy - f.y + p.dy * s;   // ينزل راسه عن اللهيب
@@ -169,6 +213,7 @@
       if (f.red) R.drawEyes(ctx, f.id, +p.frame, px, py, s, f.face, sq);
       ctx.restore();
     }
+    if (f.aura) R.drawAura(ctx, f.aura, x, gy - f.y, s, true);
   }
 
   /* ---------- الساحة ---------- */
@@ -418,6 +463,7 @@
     const floorY = m.stage.floorY, sh = m.shake > 0 ? (Math.random() - 0.5) * m.shake * 2 : 0;
     const cam = m.camera + sh;
     drawStage(ctx, m.stage, cam);
+    if (m.f.some(f => f.aura > 1)) { ctx.fillStyle = 'rgba(18,0,32,.45)'; ctx.fillRect(0, 0, 1280, 720); }   // ذروة قوة الزعيم: الساحة تظلم
     // تعتيم السوبر
     if (m.freeze > 0 && m.superBy != null) {
       const o = m.f[m.superBy], col = COL[o.id] || '#fff';

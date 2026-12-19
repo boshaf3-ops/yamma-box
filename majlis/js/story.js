@@ -61,7 +61,7 @@
   /* ---------- الحفظ ---------- */
   const KEY = 'majlis.story';
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.ch >= 0 && s.ch < CHAPTERS.length) return s; } catch (e) {} return null; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ ch, hero })); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ ch, hero, ph })); } catch (e) {} }
   function clear() { try { localStorage.removeItem(KEY); } catch (e) {} }
 
   /* ---------- الصور الخاصة بالقصة ---------- */
@@ -169,6 +169,42 @@
       ].concat(c.foe === 'khu' ? [['title', '⚠ إذا طق الأرض.. اقفز!', 2.4]] : [])
     };
   }
+  /* الزعيم الأخير: يهدد، ياخذ الدلة، ويستمد منها القوة */
+  function bossScene(c, me) {
+    return {
+      stage: c.stage, table: true, dallah: 'table', actors: [ACT(me, 300, { face: 1 }), ACT(c.foe, 1500, { face: -1, s: 1.15 })],
+      beats: [
+        ['music', null],
+        go([[c.foe, 920, 330]]),
+        say(c.foe, 'أنت ما تقدر تهزمني!'),
+        say(me, 'أنت اللي ما راح تهزمني.. وراح أسترجع دلة مجلسنا!'),
+        say(c.foe, 'ما راح تقدر أبداً.. والحين بتشوف!'),
+        go([[c.foe, 750, 160]]),
+        set(c.foe, { face: -1, pose: 'st', frame: 3 }), ['dallah', null], ['sfx', 'pair'], ['wait', 0.8],
+        set(c.foe, { frame: 4, aura: 1 }), ['sfx', 'super'], ['music', 'boss_final1'], ['wait', 1.8],
+        ['title', '⚠ إذا طق الأرض.. اقفز!', 2.2]
+      ]
+    };
+  }
+  /* بعد ما تغلبه أول مرة: الدلة تسودّ وتهتز ويتحوّل لذروة قوته */
+  function transformScene(c, me) {
+    return {
+      stage: c.stage, table: true, dallah: null, actors: [ACT(me, 340, { face: 1 }), ACT(c.foe, 860, { face: -1, s: 1.15, pose: 'hurt', frame: 4 })],
+      beats: [
+        ['music', null], ['wait', 1],
+        set(c.foe, { pose: 'idle' }),
+        say(c.foe, 'هاهاها.. تحسب إنك فزت؟'),
+        set(c.foe, { pose: 'st', frame: 4 }), ['sfx', 'pair'],
+        say(c.foe, 'راح تشوف شي عمرك ما شفته!'),
+        set(c.foe, { pose: 'idle', orb: true }), ['sfx', 'boom'], ['shake', 1.2], ['wait', 1.8],
+        set(c.foe, { aura: 2, red: true }), ['music', 'boss_final2'], ['burst', c.foe], ['wait', 1],
+        say(c.foe, 'هذي قوة الدلة السودا.. الحين خلصت!'),
+        say(me, 'مهما صرت قوي.. الدلة بترجع لمجلسنا!'),
+        ['title', 'المرحلة الأخيرة ⚡', 2]
+      ]
+    };
+  }
+
   // بعد الفوز: المسحور يصحى
   function wakeScene(c) {
     return {
@@ -237,7 +273,7 @@
   }
 
   /* ---------- مشغّل المشهد ---------- */
-  let app = null, ch = 0, hero = null, queue = [], after = null;
+  let app = null, ch = 0, ph = 1, hero = null, queue = [], after = null;   // ph: مرحلة الزعيم الأخير
   let sc = null, bi = 0, waiting = null, fx = null, caption = null, shake = 0, clock = 0;
   const el = () => $('#s-story');
 
@@ -272,6 +308,8 @@
       case 'sfx': if (!skipping) A.play(b[1]); break;
       case 'shake': if (!skipping) shake = b[1]; break;
       case 'dallah': sc.dallah = b[1]; break;
+      case 'music': A.music(b[1]); break;
+      case 'burst': if (!skipping) { fx = { t: 0, k: b[1], burst: true }; shake = 0.9; A.play('boom_big'); A.play('zap'); waiting = { type: 'wait', left: 1.1 }; } break;
       case 'strike': if (!skipping) { fx = { t: 0, k: b[1] }; shake = 0.7; A.play('boom_big'); A.play('crescent'); waiting = { type: 'wait', left: 1.1 }; } break;
       case 'title': if (!skipping) { $('#stTitle').textContent = b[1]; $('#stTitle').hidden = false; waiting = { type: 'title', left: b[2] }; } break;
     }
@@ -309,7 +347,30 @@
     if (ice) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(120,200,255,.6)'; g.fillRect(0, 0, cw, 384); }   // متجمّد
     return cells[key] = c;
   }
+  let blackPot = null;
+  function drawOrb(ctx, a) {   // الدلة مسودّة وتهتز فوق الزعيم
+    if (!dallahImg || !dallahImg.naturalWidth) return;
+    if (!blackPot) {
+      blackPot = document.createElement('canvas'); blackPot.width = dallahImg.naturalWidth; blackPot.height = dallahImg.naturalHeight;
+      const g = blackPot.getContext('2d'); g.drawImage(dallahImg, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(14,0,26,.86)'; g.fillRect(0, 0, blackPot.width, blackPot.height);
+    }
+    const x = a.x + a.face * 20 + (Math.random() - 0.5) * 9, y = a.y - 350 * a.s + (Math.random() - 0.5) * 9;
+    const r = 105 + Math.sin(clock * 12) * 14, g = ctx.createRadialGradient(x, y, 6, x, y, r);
+    g.addColorStop(0, 'rgba(255,40,90,.95)'); g.addColorStop(0.5, 'rgba(130,20,200,.6)'); g.addColorStop(1, 'rgba(60,0,90,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.drawImage(blackPot, x - 48, y - 58, 96, 112);
+    // خيوط الطاقة من الدلة لجسمه
+    ctx.save(); ctx.strokeStyle = '#d98cff'; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x, y + 30); ctx.quadraticCurveTo(x + (Math.random() - 0.5) * 220, y + 90, a.x + (Math.random() - 0.5) * 70, a.y - (90 + Math.random() * 120) * a.s); ctx.stroke(); }
+    ctx.restore();
+  }
   function drawActor(ctx, a) {
+    if (a.aura) R.drawAura(ctx, a.aura, a.x, a.y, a.s, false);
+    drawBody(ctx, a);
+    if (a.aura) R.drawAura(ctx, a.aura, a.x, a.y, a.s, true);
+    if (a.orb) drawOrb(ctx, a);
+  }
+  function drawBody(ctx, a) {
     if (a.x < -180 || a.x > 1460) return;
     const s = a.s, anims = D.chars[a.id].anims, moving = a.pose === 'walk';
     ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(a.x, a.y + 4, 68 * s, 12 * s, 0, 0, 7); ctx.fill(); ctx.restore();
@@ -355,9 +416,9 @@
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - p;
     for (let i = 0; i < 16; i++) {
       const an = i * Math.PI / 8 + fx.t * 2, len = 1500 * Math.min(1, p * 3);
-      ctx.strokeStyle = i % 2 ? '#8fe8ff' : '#fff'; ctx.lineWidth = i % 2 ? 22 : 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(an) * len, y + Math.sin(an) * len); ctx.stroke();
+      ctx.strokeStyle = fx.burst ? (i % 2 ? '#c13cff' : '#ff3355') : i % 2 ? '#8fe8ff' : '#fff'; ctx.lineWidth = i % 2 ? 22 : 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(an) * len, y + Math.sin(an) * len); ctx.stroke();
     }
-    for (let i = 0; i < 3; i++) { const r = Math.max(0, p - i * 0.16) * 900; ctx.strokeStyle = '#bdf3ff'; ctx.lineWidth = 14 * (1 - p) + 2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); }
+    for (let i = 0; i < 3; i++) { const r = Math.max(0, p - i * 0.16) * 900; ctx.strokeStyle = fx.burst ? '#ff5a7a' : '#bdf3ff'; ctx.lineWidth = 14 * (1 - p) + 2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); }
     ctx.restore();
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - fx.t * 2.4); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1280, 720); ctx.restore();
   }
@@ -381,6 +442,7 @@
     ctx.save();
     if (shake > 0) ctx.translate((Math.random() - 0.5) * 18 * shake, (Math.random() - 0.5) * 18 * shake);
     R.drawStage(ctx, sc.stage, 192);
+    if (sc.actors.some(a => a.orb || a.aura > 1)) { ctx.fillStyle = 'rgba(18,0,32,.55)'; ctx.fillRect(-20, -20, 1320, 760); }   // الدنيا تظلم وقت التحوّل
     const list = sc.actors.slice().sort((a, b) => a.y - b.y);
     let tableDrawn = !sc.table;
     for (const a of list) { if (!tableDrawn && a.y > 612) { drawTable(ctx); tableDrawn = true; } drawActor(ctx, a); }
@@ -393,6 +455,7 @@
   function enter(i) {
     ch = i; save();
     const c = CHAPTERS[i];
+    if (c.foe === 'khu' && ph === 2 && hero) { play([transformScene(c, hero)], () => fight(i)); return; }
     A.music(i >= FIRST_BOSS ? 'round3' : 'select');
     play(before(i), () => {
       if (i === FIRST_BOSS || (c.boss && !hero)) { app.pickHero(); return; }
@@ -401,10 +464,21 @@
   }
   function meet(i) {
     const c = CHAPTERS[i], me = c.me === 'pick' ? hero : c.me;
-    play([meetScene(c, me)], () => fight(i));
+    play([c.foe === 'khu' ? bossScene(c, me) : meetScene(c, me)], () => fight(i));
   }
   function fight(i) {
     const c = CHAPTERS[i], me = c.me === 'pick' ? hero : c.me, base = app.difficulty(), order = ['easy', 'normal', 'hard'];
+    if (c.foe === 'khu') {   // الزعيم الأخير على مرحلتين، كل مرحلة جولة
+      app.startFight({
+        p1: { id: me, human: true },
+        p2: { id: c.foe, human: false, aura: ph, red: ph === 2, tough: ph === 2 ? 0.6 : c.boss.tough, power: ph === 2 ? 1.25 : c.boss.power },
+        stage: D.stages.findIndex(s => s.id === c.stage),
+        difficulty: ph === 2 ? order[Math.min(2, order.indexOf(base) + 1)] : base,
+        rounds: 1, music: ph === 2 ? 'boss_final2' : 'boss_final1',
+        label: `القصة — الزعيم الأخير، المرحلة ${ph} من 2`
+      });
+      return;
+    }
     app.startFight({
       p1: { id: me, human: true },
       p2: c.boss ? { id: c.foe, human: false, tough: c.boss.tough, power: c.boss.power } : { id: c.foe, human: false, red: true },
@@ -426,7 +500,7 @@
     start(resume) {
       loadArt();
       const s = resume && load();
-      hero = s ? s.hero : null;
+      hero = s ? s.hero : null; ph = s && s.ph === 2 ? 2 : 1;
       if (!s) clear();
       enter(s ? s.ch : 0);
     },
@@ -435,10 +509,11 @@
       const U = window.MajlisUnlock, c = CHAPTERS[ch];
       // كل معركة تكسبها تفتح اللي لعبت فيه واللي حرّرته؛ الأشرار ينفتحون بعد آخر واحد
       if (ch >= CHAPTERS.length - 1) {
+        if (ph === 1) { ph = 2; save(); play([transformScene(c, hero)], () => fight(ch)); return; }
         const fresh = U.add(U.VILLAINS); clear(); A.music('result'); play([endScene(hero)], () => app.toMenu()); if (fresh.length) app.unlocked(fresh); return;
       }
       const fresh = c.boss ? [] : U.add([c.me, c.foe]);
-      enter(ch + 1); if (fresh.length) app.unlocked(fresh);
+      ph = 1; enter(ch + 1); if (fresh.length) app.unlocked(fresh);
     },
     retry() { fight(ch); },
     get chapter() { return ch; },

@@ -310,7 +310,7 @@
     S.match = new E.Match({ data: D, p1: story ? story.p1 : { id: p1, human: true }, p2: story ? story.p2 : { id: p2, human: mode === 'vs2p' }, stage, training: mode === 'training', difficulty: story ? story.difficulty : S.diff, roundsToWin: story ? story.rounds : CFG.roundsToWin, roundTime: CFG.roundTime, superCost: CFG.superCost, knockdownHits: CFG.knockdownHits });
     R.prepare([p1, p2]); S.vfx = []; S.resultShown = false; S.paused = false; S.shownHits = [0, 0]; S.backdropStage = D.stages[stage].id;
     // VS
-    show('s-vs'); const vs = $('#s-vs'); A.music(null);   // سكوت لحظة التصادم
+    show('s-vs'); const vs = $('#s-vs'); A.music((story && story.music) || null);   // سكوت لحظة التصادم
     R.clearPreviews();
     [['.l', p1], ['.r', p2]].forEach(([sel, id]) => { const e = vs.querySelector('.vside' + sel); e.querySelector('.bigface').src = `img/chars/${id}_portrait.webp`; e.style.setProperty('--acc', COL[id]); e.querySelector('b').textContent = nm(id); e.querySelector('b').style.color = COL[id]; e.querySelector('i').textContent = nm(id, 'en'); R.addPreview(e.querySelector('canvas'), id); });
     $('#vsStage').textContent = D.stages[stage].ar; $('#vsRound').textContent = story ? story.label : mode === 'arcade' ? `الأركيد — المعركة ${S.arcade.idx + 1} من ${S.arcade.opp.length}` : mode === 'training' ? 'وضع التدريب' : mode === 'vs2p' ? 'لاعب ضد لاعب' : 'قتال ضد الكمبيوتر';
@@ -372,7 +372,7 @@
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
       switch (e.type) {
-        case 'round': { const last = m.winsNeeded > 1 && m.score[0] === m.winsNeeded - 1 && m.score[1] === m.winsNeeded - 1; A.music(track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : m.winsNeeded === 1 && m.round === 1 ? 'استعد' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
+        case 'round': { const last = m.winsNeeded > 1 && m.score[0] === m.winsNeeded - 1 && m.score[1] === m.winsNeeded - 1; A.music((S.mode === 'story' && S.story && S.story.music) || track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : m.winsNeeded === 1 && m.round === 1 ? 'استعد' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
         case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name === 'light' && kit.swing) A.play(kit.swing); else if (e.name !== 'combo') A.play('swing'); else if (!kit.fire && !kit.silent) A.play('beam'); if (e.name !== 'combo' && e.name !== 'super') say(m, e.slot, 'atk'); break; }
@@ -490,7 +490,8 @@
       <tr><td>اللاعب 2</td><td>الأسهم حركة • <kbd>J</kbd> ✕ <kbd>K</kbd> ○ <kbd>L</kbd> □ <kbd>I</kbd> △</td></tr>
       <tr><td>يد التحكم</td><td>اليد الأولى = لاعب 1 والثانية = لاعب 2 (✕ ○ □ △ و D-pad أو العصا)</td></tr>
       <tr><td>اختيار المقاتلين</td><td>كل لاعب يختار بيده بنفس الوقت، و✕ يثبّت و○ يلغي. ما يتكرر المقاتل</td></tr>
-      <tr><td>الجوال</td><td>أزرار اللمس على الشاشة: يسار الاتجاهات، يمين ✕ ○ □ △</td></tr></table></section>`}`;
+      <tr><td>الجوال</td><td>أزرار اللمس على الشاشة: يسار الاتجاهات، يمين ✕ ○ □ △</td></tr></table></section>`}
+      <section><h3>الموسيقى</h3><p>أغنية الواجهة: «Arcade Title» من wyver9 (رخصة CC BY-SA 3.0) — OpenGameArt.<br>أغاني الزعيم الأخير: «Boss Battle #3» من nene و«8bit Action Boss Battle» من MintoDog (CC0).</p></section>`;
   }
 
   /* ---------- الإعدادات ---------- */

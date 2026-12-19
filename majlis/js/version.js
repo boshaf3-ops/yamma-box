@@ -1,6 +1,6 @@
 /* رقم نسخة اللعبة: غيّره مع كل رفع على الموقع.
    إذا الصفحة المفتوحة أقدم من اللي على الموقع، تتحدّث من نفسها وهي بالقائمة. */
-window.MAJLIS_BUILD = '28';
+window.MAJLIS_BUILD = '29';
 (function () {
   let busy = false;
   async function check(canReload) {
@@ -13,7 +13,7 @@ window.MAJLIS_BUILD = '28';
         sessionStorage.setItem('majlis.updated', m[1]);
         // نجدّد الملفات اللي المتصفح حافظها (الرسومات والكود) وبعدين نعيد التحميل
         const base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
-        const urls = [location.href, ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(base) && /\.(js|css|webp|png|jpg)$/.test(u))];
+        const urls = [location.href, ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(base) && /\.(js|css|webp|png|jpg|m4a)$/.test(u))];
         await Promise.all([...new Set(urls)].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
         location.reload();
       }

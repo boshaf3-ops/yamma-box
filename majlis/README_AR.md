@@ -124,9 +124,14 @@ tests/            اختبار المحرك (deno run --allow-read tests/test_en
 كلها من OpenGameArt، وتغيّرت قوة الصوت وصيغة الملفات، والطويلة انقصت لدقيقتين.
 - CC0 (حرة): «Oriental Music C64 Style» و«Chilly Oriental» (skrjablin)، «Sandy Pit Holes» و«Arabian Style» (Tozan)، «Arabic / Eastern Electronic Synth» (agent178)، «Desert Loop» (iamoneabe)، «Egyptian Fortress Boss».
 - CC-BY (لازم ذكر الاسم): «Nomads» (elerya)، «Mirage» (syncopika)، «The Quest for The Golden Cat Idol» (Spring Spring)، «Rabat Robot» (joeBaxterWebb)، «Sand Scars» (Mid-Air Machine)، «Arabesque» (brainiac256)، «Epic Desert Boss Theme» (ProjectHelmet).
+- الواجهة والمقدمة (`title`): «Arcade Title» من wyver9 برخصة CC BY-SA 3.0 (لازم ينذكر اسمه، وأي تعديل على الأغنية نفسها ينشر بنفس الرخصة). من OpenGameArt، وقصّينا السكوت ووطّينا الصوت.
+- الزعيم الأخير: `boss_final1` = «Boss Battle #3» من nene، و`boss_final2` = «8bit Action Boss Battle (Climax)» من MintoDog، والاثنتين CC0.
 
 ## طور القصة (الدلة السحرية)
 من «لعبة جديدة» ← «القصة»: ١٦ معركة، تبدأ بجوجو، وكل مقاتل تحرّره يصير هو اللاعب، وبعدها تختار لاعبك ضد الأشرار الثلاثة (عفتان، تخم شربتي، خو السره). التقدّم ينحفظ على الجهاز. كل الحوار في js/story.js.
+
+### الزعيم الأخير (خو السره)
+مرحلتين: تغلبه أول مرة، بعدين الدلة تسودّ ويتحوّل (عيون حمرا ووهج وصواعق) ويصير أقوى، ولازم تغلبه مرة ثانية. إذا خسرت المرحلة الثانية تعيدها هي بس.
 
 ## فتح المقاتلين
 - أول مرة: عزوز وشافع بس مفتوحين بالفردي والثنائي والتدريب، والباقي رمادي.
