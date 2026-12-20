@@ -200,7 +200,7 @@
 
   function drawFighter(ctx, f, cam, floorY) {
     const s = R.scale * (D.chars[f.id].size || 1), p = poseOf(f);
-    const x = f.x - cam, gy = floorY;
+    const x = f.x - cam, gy = floorY - (f.base || 0);
     const lying = p.hurt >= 2 || p.lying;
     // ظل
     const h = Math.min(f.y, 320), sw = (lying ? 110 : 70) * s * (1 - h / 700);
@@ -523,19 +523,23 @@
       const cx = o.x - cam, cy = floorY - 130; for (let i = 0; i < 28; i++) { const an = i * Math.PI * 2 / 28 + m.now * 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * 130, cy + Math.sin(an) * 130); ctx.lineTo(cx + Math.cos(an) * 900, cy + Math.sin(an) * 900); ctx.stroke(); }
       ctx.restore();
     }
-    if (m.car) safe((c2) => window.MajlisBonus.draw(c2, m, cam), ctx);
+    if (m.car) {   // المشهد (بدون الخلفية) يصغر حوالين خط الأرض
+      const z = window.MajlisBonus.ZOOM; ctx.save(); ctx.translate(640 * (1 - z), floorY * (1 - z)); ctx.scale(z, z);
+      safe((c2) => window.MajlisBonus.draw(c2, m, cam), ctx);
+    }
     const shown = m.car ? [m.f[0]] : m.f;   // بجولة السيارة الهدف مخفي
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
     const order = shown.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
     for (const q of m.trails) safe(drawTrailMark, ctx, q, cam, floorY);
     for (const f of order) safe(drawFighter, ctx, f, cam, floorY);
-    for (const f of shown) safe(drawAura, ctx, m, f, cam, floorY);
+    for (const f of shown) safe(drawAura, ctx, m, f, cam, floorY - (f.base || 0));
     for (const q of m.meteors) safe(drawMeteor, ctx, q, cam, floorY);
     for (const f of m.fx) safe(drawFx, ctx, f, cam, floorY);
     for (const q of m.proj) safe(drawProj, ctx, q, cam, floorY);
     for (const q of m.streams) safe(drawStream, ctx, q, cam, floorY);
     if (m.car) safe((c2) => window.MajlisBonus.drawTop(c2, m, cam), ctx);
     for (const v of vfx) safe(drawSpark, ctx, v, cam);
+    if (m.car) ctx.restore();
   };
 
   /* ---------- خلفية القائمة (عرض الشخصيات على الجانبين) ---------- */

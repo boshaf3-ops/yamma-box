@@ -9,8 +9,27 @@ const COMBO_WINDOW = 0.8;   // المهلة بين □ و ✕ عشان يطلع 
 const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pleft', 'pright'];
 
 /* ---------- جولة تكسير السيارة ---------- */
-// مكانها ثابت يمين الساحة، واللاعب على يسارها. stages: نسبة الضرر اللي تطلع عندها كل مرحلة تكسير
-const CAR = { hp: 1900, left: 735, center: 1042, pmin: 282, pmax: 665, time: 120, special: 1.25, stages: [0.06, 0.14, 0.27, 0.40, 0.54, 0.68, 0.84] };
+// السيارة بنص الساحة، واللاعب يضربها من اليمين واليسار، ويقدر يقفز فوقها ويمشي عليها.
+// scale: تكبير رسمة السيارة (إطارها 384×256). anchor: نقطة التثبيت (نص الإطار، وسطر العجلات). drop: نزول العجلات تحت خط الأرض.
+// stages: نسبة الضرر اللي يطلع عندها كل رسم (من 1 إلى 13)، و100% = الانفجار (14) وبعده الهيكل المحروق (15).
+// sideNeed: لازم تنضرب كل جهة بهالنسبة بالأول، بعدين أي مكان يحسب.
+// profile: أعلى السيارة (مكان بالإطار، ارتفاعه) عشان اللاعب يوقف عليها.
+const CAR = { hp: 1800, center: 832, scale: 1.5, anchorX: 192, anchorY: 239, drop: 26, margin: 46, time: 120, special: 1.25, sideNeed: 0.15,
+  stages: [0.07, 0.14, 0.21, 0.28, 0.35, 0.42, 0.49, 0.56, 0.63, 0.70, 0.77, 0.84, 0.91],
+  jumpVy: 1350, topJumpVy: 800, airSpeed: 420,
+  profile: [[20, 139], [30, 119], [60, 108], [90, 102], [120, 84], [150, 60], [170, 48], [190, 44], [300, 44], [330, 53], [350, 85], [362, 100]],
+  flat: [[20, 146], [60, 117], [100, 104], [140, 84], [170, 74], [300, 72], [340, 92], [362, 106]] };   // بعد ما يطيح السقف
+CAR.left = CAR.center + (CAR.profile[0][0] - CAR.anchorX) * CAR.scale;
+CAR.right = CAR.center + (CAR.profile[CAR.profile.length - 1][0] - CAR.anchorX) * CAR.scale;
+// ارتفاع سطح السيارة فوق خط الأرض عند x (صفر = برّا السيارة)
+function carTop(x, stage) {
+  if (x < CAR.left - CAR.margin || x > CAR.right + CAR.margin) return 0;
+  const P = stage >= 13 ? CAR.flat : CAR.profile;
+  const cx = clamp((x - CAR.center) / CAR.scale + CAR.anchorX, P[0][0], P[P.length - 1][0]);
+  let i = 1; while (i < P.length - 1 && P[i][0] < cx) i++;
+  const a = P[i - 1], b = P[i], y = a[1] + (b[1] - a[1]) * (cx - a[0]) / (b[0] - a[0]);
+  return (CAR.anchorY - y) * CAR.scale - CAR.drop;
+}
 
 /* ---------- الضربات العادية (الأزمنة من ملف Animation Bible) ---------- */
 const BASIC = {
@@ -109,6 +128,7 @@ class Fighter {
     this.airAtk = null; this.jumpVx = 0; this.comboShown = 0;
     this.animT = 0; this.chain = 0; this.hard = false; this.guardT = 0; this.tapDir = 0; this.tapT = -9;
     this.power = 1; this.tough = 1;
+    this.base = 0;   // ارتفاع اللي واقف عليه (سطح السيارة)، و y فوقه
   }
   get air() { return this.y > 2; }
 }
@@ -144,8 +164,8 @@ class Match {
     this.time = this.roundTime; this.phase = 'intro'; this.phaseT = 0; this.announced = 0;
     this.camera = clamp((sp[0] + sp[1]) / 2 - VIEW / 2, 0, WORLD - VIEW);
     if (this.car) {
-      Object.assign(this.car, { hp: CAR.hp, max: CAR.hp, hits: 0, stage: 0, flash: 0, x: CAR.center, left: CAR.left, broken: false, timeLeft: 0, ended: false });
-      this.f[0].x = 560; this.f[1].x = CAR.left; this.camera = (WORLD - VIEW) / 2;
+      Object.assign(this.car, { hp: CAR.hp, max: CAR.hp, hits: 0, stage: 0, flash: 0, x: CAR.center, broken: false, timeLeft: 0, ended: false, side: [0, 0], open: false, need: Math.round(CAR.hp * CAR.sideNeed) });
+      this.f[0].x = CAR.left - 190; this.camera = (WORLD - VIEW) / 2; this.placeTarget();
     }
     this.emit('round', { n: this.round });
   }
@@ -187,7 +207,8 @@ class Match {
   jump(f, dir) {
     if (this.busy(f) || f.air) return false;
     const sp = f.state === 'run' ? 450 : 330;
-    f.state = 'jump'; f.t = 0; f.vy = -1040 / Math.sqrt(this.sizeOf(f)); f.jumpVx = dir * sp; f.airAtk = null; f.guard = false; f.buffer = null;
+    const vy = !this.car ? 1040 / Math.sqrt(this.sizeOf(f)) : f.base > 60 ? CAR.topJumpVy : CAR.jumpVy;
+    f.state = 'jump'; f.t = 0; f.vy = -vy; f.jumpVx = dir * (this.car ? Math.max(sp, CAR.airSpeed) : sp); f.airAtk = null; f.guard = false; f.buffer = null;
     this.emit('jump', { slot: f.slot });
     return true;
   }
@@ -256,26 +277,58 @@ class Match {
     const c = this.car; if (c.hp <= 0 || this.phase !== 'fight') return false;
     const special = !!meta.special;
     const dmg = Math.max(1, Math.round(r.dmg[k % r.dmg.length] * att.power * (special ? CAR.special : 1)));
-    c.hp = Math.max(0, c.hp - dmg); c.hits++; c.flash = 0.09;
+    // بالأول لازم تنكسر الجهتين: اللي زاد على حصة جهته ما يحسب لين تخلص الثانية
+    const side = att.x < c.x ? 0 : 1;
+    let took = c.open ? dmg : Math.min(dmg, c.need - c.side[side]);
+    took = Math.max(0, Math.min(took, c.hp));
+    c.side[side] += took; c.hp -= took; c.hits++; c.flash = 0.09;
     if (!(att.action && att.action.name === 'super')) att.energy = clamp(att.energy + (special ? 6 : r.gain || 8), 0, 100);
     this.hitstop = Math.max(this.hitstop, (r.hs || 0.05) + (special ? 0.02 : 0));
     this.shake = Math.max(this.shake, special ? 9 : 4);
-    this.emit('carhit', { slot: att.slot, dmg, special, heavy: dmg >= 11, blade: !!r.blade, n: c.hits });
+    // مكان الشرار: على حافة السيارة من صوب اللاعب، أو تحته إذا واقف عليها
+    const onTop = att.x >= CAR.left - 4 && att.x <= CAR.right + 4;
+    const x = onTop ? clamp(att.x + att.face * 60, CAR.left, CAR.right) : side ? CAR.right - 10 - this.rand() * 90 : CAR.left + 10 + this.rand() * 90;
+    const top = carTop(x, c.stage), y = onTop ? top - this.rand() * 30 : Math.max(20, Math.min(top - 10, att.base + att.y + 50 + this.rand() * 130));
+    this.emit('carhit', { slot: att.slot, dmg: took, special, heavy: dmg >= 11, blade: !!r.blade, n: c.hits, x, y, side, wasted: !took });
+    if (!c.open && c.side[0] >= c.need && c.side[1] >= c.need) { c.open = true; this.emit('caropen'); }
     const done = 1 - c.hp / c.max;
-    let stage = c.hits >= 5 ? 1 : 0; CAR.stages.forEach((v, i) => { if (done >= v) stage = Math.max(stage, i + 1); });
-    if (c.hp <= 0) stage = CAR.stages.length + 1;   // آخر مرحلة: الشاصي
+    let stage = 0; CAR.stages.forEach((v, i) => { if (done >= v - 1e-9) stage = i + 1; });
+    if (c.hp <= 0) stage = CAR.stages.length + 1;   // الانفجار (وبعده الهيكل المحروق)
     if (stage > c.stage) { c.stage = stage; this.emit('carstage', { n: stage }); }
     if (c.hp <= 0) {
       c.broken = true; c.timeLeft = this.time; this.phase = 'bonusover'; this.phaseT = 0; this.shake = 24; this.quakeT = 0.9;
       this.proj = []; this.meteors = []; this.locks = []; this.streams = []; this.trails = [];
+      // الانفجار يطيّر اللي واقف فوقها
+      if (att.base > 0 || onTop) { att.y += att.base; att.base = 0; att.state = 'jump'; att.t = 0; att.vy = -620; att.jumpVx = att.x < c.x ? -520 : 520; att.action = null; att.airAtk = null; att.buffer = null; }
       this.emit('carboom');
     }
     return true;
   }
+  /* الهدف بالجولة الإضافية: «مقاتل» مخفي نحطه قدام اللاعب على السيارة، فكل الحركات تضربها */
+  placeTarget() {
+    const p = this.f[0], t = this.f[1];
+    t.x = p.x < CAR.left - 20 ? CAR.left : p.x > CAR.right + 20 ? CAR.right : p.x + p.face * 110;
+    t.y = 0; t.base = p.base; t.hp = 100; t.state = 'idle'; t.action = null;
+  }
+  /* اللاعب والسيارة: ما يدخل داخلها، وإذا طلع فوقها يوقف عليها، وإذا طلع من طرفها يطيح */
+  carPhysics(f, px, pbase) {
+    const c = this.car, live = !c.broken, H = pbase + f.y;   // H = ارتفاعه الحقيقي فوق الأرض
+    let top = live ? carTop(f.x, c.stage) : 0;
+    if (f.x !== px && top > H + 34 && (live ? carTop(px, c.stage) : 0) <= H + 34) { f.x = px; top = live ? carTop(px, c.stage) : 0; }
+    const air = f.state === 'jump' || f.state === 'fall';
+    if (air) {
+      f.base = top; f.y = H - top;
+      if (f.y <= 0) { if (f.vy > 0) f.y = 0; else f.y = 1; }
+      if (f.y === 0) { f.vy = 0; f.airAtk = null; f.state = 'land'; f.t = 0; this.emit('land', { slot: f.slot }); }
+    } else if (H - top > 34) {
+      f.base = top; f.y = H - top; f.state = 'jump'; f.t = 0; f.vy = 0; f.jumpVx = (f.x >= px ? 1 : -1) * 120; f.action = null; f.airAtk = null;
+    } else { f.base = top; f.y = 0; }
+  }
   /* بعد الانفجار أو خلاص الوقت: اللاعب يوقف، وبعدها تطلع النتيجة */
   bonusStep(dt) {
-    const f = this.f[0], c = this.car;
+    const f = this.f[0], c = this.car, px = f.x, pbase = f.base;
     this.updateFighter(f, this.f[1], IN0, dt);
+    this.carPhysics(f, px, pbase);
     if (c.broken && this.phaseT > 1.2 && f.state === 'idle') { f.state = 'win'; f.t = 0; f.animT = 0; f.action = null; }
     if (!c.ended && this.phaseT > (c.broken ? 4 : 2.2)) { c.ended = true; this.matchWinner = 0; this.emit('matchend', { slot: 0 }); }
   }
@@ -310,6 +363,13 @@ class Match {
   reachOf(f, o, reach) { return reach > 600 ? reach : reach * (1 + (this.sizeOf(f) - 1) * 0.6) + (this.sizeOf(o) - 1) * 60; }
   /* خط الضربة عند لحظة التأثير */
   resolveHit(f, o, a, k) {
+    if (!f.base) return this.doHit(f, o, a, k);
+    const n = [this.proj.length, this.streams.length, this.fx.length];
+    this.doHit(f, o, a, k);
+    for (const [list, from] of [[this.proj, n[0]], [this.streams, n[1]], [this.fx, n[2]]])
+      for (let i = from; i < list.length; i++) { const q = list[i]; if (!q.ground && q.y > 0) q.y += f.base; }
+  }
+  doHit(f, o, a, k) {
     const r = a.r, name = a.name, S = root.MAJLIS_SCALE || 1.25;
     const mz = MUZZLE[f.id], k2 = S * this.sizeOf(f), cy = -mz[1] * k2, mx = f.x + a.face * mz[0] * k2;
     if (BASIC[name]) {
@@ -391,7 +451,8 @@ class Match {
 
     switch (f.state) {
       case 'idle': case 'walk': case 'crouch': case 'run': {
-        f.face = o.x >= f.x ? 1 : -1;
+        if (this.car && f.base > 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (d) { f.face = d; o.x = f.x + d * 110; } }
+        else f.face = o.x >= f.x ? 1 : -1;
         // نقرتان على السهم: للأمام ركض، للخلف اندفاعة خلفية
         if (inp.pleft || inp.pright) {
           const d = inp.pright ? 1 : -1;
@@ -444,6 +505,7 @@ class Match {
       }
       case 'jump': {
         if (this.freeze <= 0) this.handlePress(f, inp);
+        if (this.car && f.t > dt) { const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (dx) f.jumpVx = dx * CAR.airSpeed; }
         f.vy += 2700 * dt; f.y -= f.vy * dt;     // y موجب = فوق الأرض
         f.x = clamp(f.x + f.jumpVx * dt, this.left, this.right);
         if (Math.abs(f.x - o.x) > MAX_GAP && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
@@ -462,7 +524,7 @@ class Match {
       }
       case 'land': {
         if (f.t >= 0.13) { f.state = 'idle'; f.animT = 0; if (f.buffer) { const b = f.buffer; f.buffer = null; if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name); } }
-        this.applyVx(f, dt, 20); f.face = o.x >= f.x ? 1 : -1;
+        this.applyVx(f, dt, 20); if (!(this.car && f.base > 0)) f.face = o.x >= f.x ? 1 : -1;
         if (this.freeze <= 0) this.handlePress(f, inp);
         break;
       }
@@ -565,17 +627,18 @@ class Match {
     const d2 = dt;
     if (run) {
       // الهدف بالجولة الإضافية: «مقاتل» ثابت مخفي واقف على حافة السيارة، فكل الحركات تضربها
-      if (this.car) { const t = this.f[1]; t.x = this.car.left; t.y = 0; t.hp = 100; t.state = 'idle'; t.action = null; }
+      if (this.car) this.placeTarget();
+      const px = this.f[0].x, pbase = this.f[0].base;
       for (let i = 0; i < (this.car ? 1 : 2); i++) {
         const f = this.f[i], o = this.f[1 - i];
         let inp = ins[i];
         if (!this.slots[i].human) { inp = this.aiInput(f, o, this.ai[i], d2); }
         this.updateFighter(f, o, inp, d2);
       }
+      if (this.car) { this.carPhysics(this.f[0], px, pbase); this.placeTarget(); }
       this.updateProjectiles(d2);
       this.updateStreams(d2);
       this.updateTrails(d2);
-      if (this.car) { const p = this.f[0]; p.x = clamp(p.x, CAR.pmin, CAR.pmax); }
       // فصل المقاتلين
       const a = this.f[0], b = this.f[1];
       if (!this.car && (!a.air && !b.air || (Math.abs(a.y - b.y) < 60))) {
@@ -642,7 +705,7 @@ class Match {
       if (p.g) { p.vy -= p.g * dt; p.y += p.vy * dt; }
       const tgt = this.f[1 - p.owner], att = this.f[p.owner];
       const level = p.g ? p.y - tgt.y < 250 && p.y - tgt.y > -20 : tgt.y < p.top;
-      if (!p.dead && !p.struck && (this.car ? p.vx > 0 && p.x + p.w >= tgt.x : Math.abs(tgt.x - p.x) < p.w + (this.sizeOf(tgt) - 1) * 60) && level && tgt.state !== 'fall' && tgt.state !== 'down' && tgt.state !== 'ko' && tgt.state !== 'getup' && tgt.invuln <= 0) {
+      if (!p.dead && !p.struck && (this.car ? p.x + p.w >= CAR.left && p.x - p.w <= CAR.right && (!p.g || p.y <= carTop(p.x, this.car.stage) + 70) : Math.abs(tgt.x - p.x) < p.w + (this.sizeOf(tgt) - 1) * 60 && level) && tgt.state !== 'fall' && tgt.state !== 'down' && tgt.state !== 'ko' && tgt.state !== 'getup' && tgt.invuln <= 0) {
         if (p.pierce) p.struck = true; else p.dead = true;
         this.strike(att, tgt, p.r, p.k, { special: true });
         this.fx.push({ kind: 'burst-' + p.kind, x: p.pierce ? tgt.x : p.x, y: p.pierce ? 110 : p.y, tx: p.x, t: 0, life: 0.28, face: p.face });
@@ -702,6 +765,6 @@ class Match {
   }
 }
 
-root.MajlisEngine = { Match, Fighter, CAR, BASIC, AIR, SPECIAL, MUZZLE, IN0, WORLD, VIEW, STEP, clamp };
+root.MajlisEngine = { Match, Fighter, CAR, carTop, BASIC, AIR, SPECIAL, MUZZLE, IN0, WORLD, VIEW, STEP, clamp };
 if (typeof module !== 'undefined') module.exports = root.MajlisEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
