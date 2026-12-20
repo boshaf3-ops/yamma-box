@@ -527,7 +527,7 @@
       const z = window.MajlisBonus.zoom(); ctx.save(); ctx.translate(640 * (1 - z), floorY * (1 - z)); ctx.scale(z, z);
       safe((c2) => window.MajlisBonus.draw(c2, m, cam), ctx);
     }
-    const shown = m.car ? [m.f[0]] : m.f;   // بجولة السيارة الهدف مخفي
+    const shown = m.car ? m.players() : m.f;   // بجولة السيارة الهدف مخفي
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
     const order = shown.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
     for (const q of m.trails) safe(drawTrailMark, ctx, q, cam, floorY);

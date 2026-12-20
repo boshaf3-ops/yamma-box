@@ -4,17 +4,25 @@
   const FW = 384, FH = 256;                 // مقاس إطار الرسمة
   const BOOM_FRAME = 0.35;                  // رسمة الانفجار تطلع مرة وحدة هالمدة وبعدها الهيكل المحروق
   const img = {};
-  let bits = [], puffs = [], t = 0, boomT = -1, jolt = 0, warn = 0, warnSide = 0, zoom = 0;
+  let bits = [], puffs = [], t = 0, boomT = -1, jolt = 0, warn = 0, warnSide = 0, zoom = 0, flashT = -1;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function load() {
     const V = '?v=' + (window.MAJLIS_BUILD || '0');
-    return Object.entries({ car: 'img/bonus/car36.webp', ring: 'img/fx/khu_fx2.webp' })
+    return Object.entries({ ring: 'img/fx/khu_fx2.webp' })
       .map(([k, src]) => new Promise(res => { let n = 0; const i = new Image(); i.onload = () => res(); i.onerror = () => { if (++n < 4) setTimeout(() => { i.src = src + V + '&n=' + n; }, 600 * n); else res(); }; i.src = src + V; img[k] = i; }));
   }
-  function reset() { bits = []; puffs = []; t = 0; boomT = -1; jolt = 0; warn = 0; zoom = 0; }
+  function reset() { bits = []; puffs = []; t = 0; boomT = -1; jolt = 0; warn = 0; zoom = 0; flashT = -1; }
 
-  const C = () => window.MajlisEngine.CAR;
+  let cd = null;                                                          // السيارة الحالية (مقاسها وشكلها)
+  const C = () => cd || window.MajlisEngine.carDef('tiggo');
+  const sheets = {};
+  // رسمة كل سيارة تنحمّل أول ما نحتاجها
+  function use(def) {
+    cd = def; const V = '?v=' + (window.MAJLIS_BUILD || '0');
+    if (!sheets[def.sheet]) { let n = 0; const i = sheets[def.sheet] = new Image(); i.onerror = () => { if (++n < 4) setTimeout(() => { i.src = def.sheet + V + '&n=' + n; }, 600 * n); else delete sheets[def.sheet]; }; i.src = def.sheet + V; }
+    img.car = sheets[def.sheet];
+  }
   const wheels = m => m.stage.floorY + C().drop;                          // سطر العجلات على الأرض
   const pos = (m, x, y) => [m.car.x + (x - C().anchorX) * C().scale, wheels(m) + (y - C().anchorY) * C().scale];   // مكان بالإطار ← بالساحة
 
@@ -47,7 +55,8 @@
 
   /* أحداث المحرك */
   function onEvent(m, e) {
-    if (e.type === 'carhit') {
+    if (e.type === 'carflash') { flashT = 0; jolt = 0.5; }
+    else if (e.type === 'carhit') {
       const n = e.special ? 9 : e.wasted ? 2 : 4;
       for (let i = 0; i < n; i++) bits.push({ x: e.x, y: m.stage.floorY - e.y, vx: rnd(-260, 260), vy: rnd(-380, 40), c: SPARK[i % 3], s: rnd(3, 6), rest: wheels(m) + 20, life: rnd(0.18, 0.42), rot: rnd(0, 6), vr: 0 });
       if (e.wasted) { warn = 1.3; warnSide = 1 - e.side; }
@@ -65,9 +74,9 @@
   }
 
   function update(dt, m) {
-    t += dt; if (boomT >= 0) boomT += dt;
+    t += dt; if (boomT >= 0) boomT += dt; if (flashT >= 0) flashT += dt;
     // المقاتل الضخم إذا وقف فوق السيارة: الكاميرا تبعد شوي عشان ما ينقص راسه
-    const f = m.f[0], size = window.MAJLIS_DATA.chars[f.id].size || 1, want = Math.min(C().zoom, Math.max(0.55, 590 / (f.base + 305 * size)));
+    const tall = Math.max(...m.players().map(f => f.base + 305 * (window.MAJLIS_DATA.chars[f.id].size || 1))), want = Math.min(C().zoom, Math.max(0.55, 590 / tall));
     zoom = zoom ? zoom + (want - zoom) * Math.min(1, dt * 4) : want;
     jolt = Math.max(0, jolt - dt); warn = Math.max(0, warn - dt);
     for (const b of bits) {
@@ -123,7 +132,19 @@
     }
     ctx.globalAlpha = 1;
     if (boomT >= 0 && boomT < 0.9) explosion(ctx, m, cam);
+    if (flashT >= 0 && flashT < 1.3) headlights(ctx, m, cam);
     if (!m.car.open && !m.car.broken && m.phase !== 'bonusover') sides(ctx, m, cam);
+  }
+  // السيارة تضرب بفلاش الليت على كل لاعب
+  function headlights(ctx, m, cam) {
+    const k = 1 - flashT / 1.3, [hx, hy] = pos(m, 112, 128), x = hx - cam;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75 * k;
+    for (const f of m.players()) {
+      const px = f.x - cam, py = m.stage.floorY - 130;
+      ctx.fillStyle = '#fff6c0'; ctx.beginPath(); ctx.moveTo(x, hy - 12); ctx.lineTo(px, py - 150); ctx.lineTo(px, py + 130); ctx.lineTo(x, hy + 12); ctx.closePath(); ctx.fill();
+    }
+    const g = ctx.createRadialGradient(x, hy, 6, x, hy, 340); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, '#fff1a0'); g.addColorStop(1, '#ffd25a00');
+    ctx.globalAlpha = k; ctx.fillStyle = g; ctx.fillRect(x - 340, hy - 340, 680, 680); ctx.restore();
   }
   function explosion(ctx, m, cam) {
     const p = boomT / 0.9, x = m.car.x - cam, y = wheels(m) - 260, big = C().scale / 1.5;
@@ -159,5 +180,5 @@
     ctx.restore();
   }
 
-  window.MajlisBonus = { load, reset, onEvent, update, draw, drawTop, frameOf, zoom: () => zoom || C().zoom };
+  window.MajlisBonus = { load, use, reset, onEvent, update, draw, drawTop, frameOf, zoom: () => zoom || C().zoom };
 })();

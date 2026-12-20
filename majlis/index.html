@@ -23,6 +23,7 @@
       <div class="bar en"><i id="en1"></i><s></s><em id="sup1">سوبر</em></div>
       <div class="combo" id="cm1"><span></span></div>
     </div>
+    <div id="hud1b" hidden><img class="face" id="face1b" alt=""><div><b id="name1b"></b><div class="bar en"><i id="en1b"></i><s></s></div></div></div>
     <div id="timer">99</div>
     <div class="side r" id="hud2">
       <div class="top"><img class="face" id="face2" alt=""><div class="nm"><b id="name2"></b><small id="tag2">CPU</small></div><div class="pips" id="pips2"></div></div>
@@ -34,6 +35,7 @@
     <div id="trainInfo" hidden></div>
     <button id="pauseBtn" class="icon" aria-label="إيقاف">⏸</button>
   </div>
+  <div id="carFlash"></div>
   <div id="banner"></div>
   <div id="superBanner"></div>
 
@@ -56,11 +58,17 @@
       <button class="big" data-act="single">لعب فردي<small>أنت ضد الكمبيوتر</small></button>
       <button class="big" data-act="duo">لعب ثنائي<small>لشخصين</small></button>
       <button class="big league" data-act="league" id="leagueBtn">🏆 الدوري<small></small></button>
+      <button class="big smash" data-act="smash">🚗 حرب تحدي السيارات<small>تحدي تكسير السيارات سوا</small></button>
       <div class="row"><button class="sm" data-act="tback">↩ رجوع</button></div>
     </div>
     <div class="tpanel" id="tStory" hidden>
       <button class="big story" data-act="storyContinue" id="stContinue">كمّل القصة<small></small></button>
       <button class="big" data-act="storyNew">من البداية</button>
+      <div class="row"><button class="sm" data-act="storyBack">↩ رجوع</button></div>
+    </div>
+    <div class="tpanel" id="tSmash" hidden>
+      <button class="big" data-act="smash1">لاعب واحد<small id="smBest"></small></button>
+      <button class="big" data-act="smash2">لاعبين<small>تكسرونها مع بعض</small></button>
       <div class="row"><button class="sm" data-act="storyBack">↩ رجوع</button></div>
     </div>
     <div class="tpanel" id="tLeague" hidden>
@@ -91,9 +99,15 @@
   </section>
 
   <section class="screen" id="s-vs" hidden>
-    <div class="vsbox"><div class="vside l"><img class="bigface" alt=""><canvas width="320" height="280"></canvas><b></b><i></i></div><div class="vs">VS</div><div class="vside r"><img class="bigface" alt=""><canvas width="320" height="280"></canvas><b></b><i></i></div></div>
+    <div class="vsbox"><div class="vside l"><img class="bigface" alt=""><img class="bigface two" alt="" hidden><canvas width="320" height="280"></canvas><b></b><i></i></div><div class="vs">VS</div><div class="vside r"><img class="bigface" alt=""><canvas width="320" height="280"></canvas><b></b><i></i></div></div>
     <div class="clash"><s></s><u></u></div>
     <p class="stagename" id="vsStage"></p><p class="rnd" id="vsRound"></p>
+  </section>
+
+  <section class="screen" id="s-tower" hidden>
+    <h2 id="towTitle"></h2>
+    <div class="towview"><div class="towcol" id="towCol"></div></div>
+    <nav class="towbtns"><button class="primary" id="towGo">قاتل ▶</button><button class="sm" id="towMenu">☰ القائمة</button></nav>
   </section>
 
   <section class="screen" id="s-result" hidden>
@@ -170,6 +184,7 @@
 <script src="js/unlock.js"></script>
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
+<script src="js/cars.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/sfx.js"></script>
 <script src="js/audio.js"></script>
