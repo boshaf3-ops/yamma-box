@@ -376,7 +376,7 @@
 
   /* ---------- لافتات ---------- */
   function banner(html, hold) {
-    const b = $('#banner'); b.className = ''; void b.offsetWidth; b.innerHTML = html; b.style.opacity = ''; b.classList.add(hold ? 'hold' : 'show');
+    const b = $('#banner'); b.className = ''; void b.offsetWidth; b.innerHTML = html; b.style.opacity = ''; b.classList.add(hold === 'pop' ? 'pop' : hold ? 'hold' : 'show');   // pop: فوق، تنفجر بسرعة وتختفي
   }
   function superBanner(text, col) { const b = $('#superBanner'); b.style.setProperty('--acc', col); b.className = ''; void b.offsetWidth; b.textContent = text; b.classList.add('show'); }
 
@@ -441,7 +441,7 @@
         case 'carstage': {   // صوت مع كل رسمة جديدة: زجاج، صدام وتواير، أو ضربة حديد
           const n = e.n; if (n <= 5) { A.play('sword_clash'); if (n === 4) A.play('iron_hit'); } else if (n === 9 || n === 11 || n === 12) { A.play('thud'); A.play('iron_slam'); } else if (n < 14) A.play('iron_slam');
           BONUS.onEvent(m, e); break; }
-        case 'caropen': banner('الحين اضرب وين ما تبي!', true); break;
+        case 'caropen': banner('اضرب وين ما تبي!', 'pop'); A.play('boom'); break;
         case 'carboom': A.play('boom_big'); A.play('ko'); banner('تكسّرت!', true); break;
         case 'bonustime': banner('انتهى الوقت', true); A.play('time'); break;
         case 'noenergy': A.play('noenergy'); toast('الطاقة أقل من 75%'); break;
