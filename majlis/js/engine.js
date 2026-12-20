@@ -5,6 +5,8 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORLD = 1664, VIEW = 1280, STEP = 1 / 60;
 const MAX_GAP = 1000, EDGE = 140;   // أبعد مسافة بين المقاتلين، وأقل بُعد عن حافة الشاشة (محد يطلع برا الصورة)
+// سرعة البوكس والرفسة على سرعة الضغط: TAP_REF ÷ الوقت بين ضغطتين (من 1 العادي إلى TAP_MAX)
+const TAP_REF = 0.34, TAP_MAX = 2.5, TAP_GAP = 0.5;
 const COMBO_WINDOW = 0.8;   // المهلة بين □ و ✕ عشان يطلع الكومبو
 const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pleft', 'pright'];
 
@@ -127,7 +129,7 @@ class Fighter {
     this.state = 'idle'; this.t = 0;           // t = زمن داخل الحالة
     this.action = null; this.stun = 0; this.guard = false; this.invuln = 0;
     this.flash = 0; this.rot = 0; this.buffer = null; this.hits = 0; this.hitTimer = 0;
-    this.pending = null; this.walkDir = 0;
+    this.pending = null; this.walkDir = 0; this.tapAt = -9; this.tapRate = 1;
     this.airAtk = null; this.jumpVx = 0; this.comboShown = 0;
     this.animT = 0; this.chain = 0; this.hard = false; this.guardT = 0; this.tapDir = 0; this.tapT = -9;
     this.power = 1; this.tough = 1;
@@ -195,15 +197,24 @@ class Match {
     const dur = this.animLen(f, r.anim) / r.speed;
     f.state = 'attack'; f.t = 0; f.vx = 0; f.guard = false; f.buffer = null;
     if (r.armor) f.invuln = r.armor;
-    f.action = { name, r, t: 0, dur, hi: 0, face: f.face, rushed: 0 };
+    f.action = { name, r, t: 0, dur, hi: 0, face: f.face, rushed: 0, rate: name === 'combo' || name === 'super' ? 1 : this.rateOf(f) };
     this.emit('swing', { slot: f.slot, name });
     return true;
+  }
+  // توقف الضربة يقصر مع السرعة، وإلا يبطّئ الضغط السريع
+  quickOf(f, r) { return f.action && f.action.r === r && f.action.rate || f.airAtk && f.airAtk.r === r && f.airAtk.rate || 1; }
+  rateOf(f) { return this.now - f.tapAt < TAP_GAP ? f.tapRate : 1; }
+  // كل ضغطة بوكس/رفسة: نحسب سرعة الضغط ونمشّي الضربة الحالية (واللي بعدها) عليها
+  tap(f) {
+    f.tapRate = f.human ? clamp(TAP_REF / Math.max(0.01, this.now - f.tapAt), 1, TAP_MAX) : 1; f.tapAt = this.now;
+    if (f.state === 'attack' && f.action && f.action.name !== 'combo' && f.action.name !== 'super') f.action.rate = f.tapRate;
+    if (f.airAtk) f.airAtk.rate = f.tapRate;
   }
   airAttack(f, name) {
     if (f.airAtk || f.state !== 'jump') return false;
     if (name === 'super' || name === 'combo') return false;
     const r = name === 'kick' || name === 'low' ? AIR.kick : AIR.punch;
-    f.airAtk = { t: 0, r, dur: this.animLen(f, r.anim) / r.speed, kick: r === AIR.kick, done: false, face: f.face };
+    f.airAtk = { t: 0, r, dur: this.animLen(f, r.anim) / r.speed, kick: r === AIR.kick, done: false, face: f.face, rate: this.rateOf(f) };
     this.emit('swing', { slot: f.slot, name: 'air' });
     return true;
   }
@@ -226,6 +237,7 @@ class Match {
     if (inp.ptriangle) { this.begin(f, 'super', true); return; }
     if (inp.pup) { const dir = jumpDir(inp); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
     const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
+    if (inp.psquare || inp.pcircle || inp.pcross) this.tap(f);
     if (inp.psquare) f.pending = this.now;
     if (inp.pcross && f.pending != null) {
       const ok = this.now - f.pending <= COMBO_WINDOW && !f.air; f.pending = null;
@@ -273,7 +285,7 @@ class Match {
     // دفع المهاجم إذا كان الخصم بالزاوية
     const lim = (tgt.x <= this.left + 2 && dir < 0) || (tgt.x >= this.right - 2 && dir > 0);
     if (lim && att.state !== 'jump') att.vx = -dir * pushAmt * 4;
-    this.hitstop = Math.max(this.hitstop, blocked ? 0.02 : (r.hs || 0.05) + (special ? 0.02 : 0));
+    this.hitstop = Math.max(this.hitstop, blocked ? 0.02 : (r.hs || 0.05) / this.quickOf(att, r) + (special ? 0.02 : 0));
     this.shake = Math.max(this.shake, blocked ? 2 : special ? 9 : 4);
     if (tgt.hp <= 0) this.koStart(tgt, att);
     return true;
@@ -289,7 +301,7 @@ class Match {
     took = Math.max(0, Math.min(took, c.hp));
     c.side[side] += took; c.hp -= took; c.hits++; c.flash = 0.09;
     if (!(att.action && att.action.name === 'super')) att.energy = clamp(att.energy + (special ? 6 : r.gain || 8), 0, 100);
-    this.hitstop = Math.max(this.hitstop, (r.hs || 0.05) + (special ? 0.02 : 0));
+    this.hitstop = Math.max(this.hitstop, (r.hs || 0.05) / this.quickOf(att, r) + (special ? 0.02 : 0));
     this.shake = Math.max(this.shake, special ? 9 : 4);
     // مكان الشرار: على حافة السيارة من صوب اللاعب، أو تحته إذا واقف عليها
     const onTop = att.x >= CAR.left - 4 && att.x <= CAR.right + 4;
@@ -489,7 +501,7 @@ class Match {
         break;
       }
       case 'attack': {
-        const a = f.action; a.t += dt;
+        const a = f.action; a.t += dt * a.rate;
         if (this.freeze <= 0) this.handlePress(f, inp);
         const r = a.r;
         if (r.rush && !a.started && a.t >= r.rush[0]) { a.started = true; this.emit('rush', { slot: f.slot }); }
@@ -517,7 +529,7 @@ class Match {
         f.x = clamp(f.x + f.jumpVx * dt, this.left, this.right);
         if (Math.abs(f.x - o.x) > MAX_GAP && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
         if (f.airAtk) {
-          const A = f.airAtk, r = A.r; A.t += dt;
+          const A = f.airAtk, r = A.r; A.t += dt * A.rate;
           if (!A.done && A.t >= r.from && A.t <= r.to) {
             const dist = Math.abs(o.x - f.x), dy = f.y - o.y;
             if (dist <= this.reachOf(f, o, r.reach) && this.inFront(f, o, A.face) && dy < 210 && dy > -60) { A.done = true; this.strike(f, o, r, 0, {}); }

@@ -1,6 +1,6 @@
 /* رقم نسخة اللعبة: غيّره مع كل رفع على الموقع.
    إذا الصفحة المفتوحة أقدم من اللي على الموقع، تتحدّث من نفسها وهي بالقائمة. */
-window.MAJLIS_BUILD = '40';
+window.MAJLIS_BUILD = '41';
 (function () {
   let busy = false;
   async function check(canReload) {
