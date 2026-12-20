@@ -6,7 +6,7 @@
   const buses = {}, SFX = window.MAJLIS_SFX || {}, clips = {};
   // أصوات القتال (تتبع «صوت الضربات» في الإعدادات) وقوة كل واحد
   const HITS = { swing: 0.35, whiff: 0.25, light: 0.6, heavy: 0.85, big: 1, block: 0.55, thud: 0.85, beam: 0.6, zap: 0.55, super: 0.9, jump: 0.3, land: 0.35,
-    kame_charge: 0.6, kame_fire: 0.9, zap_fire: 0.7, boom: 1, boom_big: 1, flame: 0.8, iron_throw: 0.7, iron_hit: 0.9, iron_lift: 0.8, iron_slam: 1, robot: 0.45, khaldan_super: 1,
+    kame_charge: 0.6, kame_fire: 0.9, zap_fire: 0.7, boom: 1, boom_big: 1, flame: 0.8, iron_throw: 0.7, iron_hit: 0.9, iron_lift: 0.8, iron_slam: 1, glass_crack: 1, glass_break: 1, glass_chips: 0.85, robot: 0.45, khaldan_super: 1,
     sword_swing: 0.55, sword_hit: 0.9, sword_clash: 0.8, sword_draw: 0.6, sword_charge: 0.75, sword_big: 1, crescent: 0.9, bike_bell: 0.6, bike_dash: 0.85, bike_hit: 0.95, anchor_throw: 0.8, anchor_impact: 1, ship_horn: 0.9, ship_wake: 0.85 };
   // أصوات القوائم والإعلان؛ اللي مو مذكور هنا (كلام المعلّق) قوته 0.9
   const UI = { move: 0.25, select: 0.5, back: 0.45, pair: 0.3, noenergy: 0.6, vs: 0.9, ko: 1, win: 0.7, clash: 1 };

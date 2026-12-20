@@ -438,9 +438,9 @@
           R.spark(S.vfx, e.x, floor - e.y, e.special || e.heavy ? 'bigspark' : 'spark');
           A.play(e.special ? 'boom' : e.blade ? 'sword_hit' : e.heavy ? 'heavy' : 'light'); BONUS.onEvent(m, e);
           const el = $('#hits2'); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); break; }
-        case 'carstage': {   // صوت مع كل رسمة جديدة: زجاج، صدام وتواير، أو ضربة حديد
-          const n = e.n; if (n <= 5) { A.play('sword_clash'); if (n === 4) A.play('iron_hit'); } else if (n === 9 || n === 11 || n === 12) { A.play('thud'); A.play('iron_slam'); } else if (n < 14) A.play('iron_slam');
-          BONUS.onEvent(m, e); break; }
+        case 'carstage': {   // صوت مع كل رسمة جديدة: شرخ زجاج، تكسّر، صدام وتواير، أو ضربة حديد
+          const n = e.n, SND = { 1: ['glass_crack'], 2: ['glass_crack'], 3: ['glass_crack'], 4: ['glass_break'], 5: ['thud', 'glass_chips'], 9: ['thud', 'iron_slam'], 10: ['iron_slam', 'glass_chips'], 11: ['thud', 'iron_slam'], 12: ['thud', 'iron_slam'], 13: ['iron_slam', 'glass_break'], 14: ['glass_chips'] };
+          (SND[n] || ['iron_slam']).forEach(s => A.play(s)); BONUS.onEvent(m, e); break; }
         case 'caropen': banner('اضرب وين ما تبي!', 'pop'); A.play('boom'); break;
         case 'carboom': A.play('boom_big'); A.play('ko'); banner('تكسّرت!', true); break;
         case 'bonustime': banner('انتهى الوقت', true); A.play('time'); break;
