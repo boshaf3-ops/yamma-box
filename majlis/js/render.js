@@ -46,6 +46,7 @@
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}_thumb.webp`)));
     D.stages.forEach(s => jobs.push(loadImg(`img/stages/${s.id}.webp`).then(i => stageImg[s.id] = i)));
     ['anchor', 'tanker', 'tanker_l', 'crescent', 'aftan_fx1', 'aftan_fx2', 'tokhm_fx1', 'tokhm_fx2', 'tokhm_jar', 'tokhm_wave', 'khu_fx1', 'khu_fx2', 'bushafi_portal', 'bushafi_pencil', 'bushafi_vportal', 'bushafi_beam', 'bushafi_vhit', 'feast_fire', 'feast_helix', 'feast_foods'].forEach(k => jobs.push(loadImg(`img/fx/${k}.webp${V}`).then(i => fxImg[k] = i)));
+    if (window.MajlisBonus) jobs.push(...window.MajlisBonus.load());
     let n = 0; jobs.forEach(j => j.then(() => cb && cb(++n / jobs.length)));
     await Promise.all(jobs);
   };
@@ -522,15 +523,18 @@
       const cx = o.x - cam, cy = floorY - 130; for (let i = 0; i < 28; i++) { const an = i * Math.PI * 2 / 28 + m.now * 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * 130, cy + Math.sin(an) * 130); ctx.lineTo(cx + Math.cos(an) * 900, cy + Math.sin(an) * 900); ctx.stroke(); }
       ctx.restore();
     }
+    if (m.car) safe((c2) => window.MajlisBonus.draw(c2, m, cam), ctx);
+    const shown = m.car ? [m.f[0]] : m.f;   // بجولة السيارة الهدف مخفي
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
-    const order = m.f.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
+    const order = shown.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
     for (const q of m.trails) safe(drawTrailMark, ctx, q, cam, floorY);
     for (const f of order) safe(drawFighter, ctx, f, cam, floorY);
-    for (const f of m.f) safe(drawAura, ctx, m, f, cam, floorY);
+    for (const f of shown) safe(drawAura, ctx, m, f, cam, floorY);
     for (const q of m.meteors) safe(drawMeteor, ctx, q, cam, floorY);
     for (const f of m.fx) safe(drawFx, ctx, f, cam, floorY);
     for (const q of m.proj) safe(drawProj, ctx, q, cam, floorY);
     for (const q of m.streams) safe(drawStream, ctx, q, cam, floorY);
+    if (m.car) safe((c2) => window.MajlisBonus.drawTop(c2, m, cam), ctx);
     for (const v of vfx) safe(drawSpark, ctx, v, cam);
   };
 

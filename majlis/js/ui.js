@@ -5,7 +5,7 @@
   // الأشرار ما يطلعون بشاشة الاختيار، يطلعون في القصة بس
   const UNLOCK = window.MajlisUnlock;
   const IDS = [...Object.keys(D.chars).filter(id => !UNLOCK.VILLAINS.includes(id)), ...UNLOCK.VILLAINS];
-  const STORY = window.MajlisStory;
+  const STORY = window.MajlisStory, BONUS = window.MajlisBonus;
   const COL = R.COL;
   // خانات الاختيار: الأشرار يضيفون عمود جديد بعد ما ينغلبون بالقصة
   const BASE_ROWS = [['solar', 'flash', 'gamer', 'ember', 'gale'], ['pixl', 'alba', '?', 'ai', 'rose'], ['feast', 'ammar', 'boku', 'osama', 'bushafi']];
@@ -41,7 +41,7 @@
   function screenEl() { return document.getElementById('s-' + S.screen); }
   function itemsOf(scr) {
     switch (scr) {
-      case 'title': return S.step === 'menu' ? $$('#tMenu button') : S.step === 'mode' ? $$('#tMode button') : S.step === 'story' ? $$('#tStory button') : [];
+      case 'title': return S.step === 'menu' ? $$('#tMenu button') : S.step === 'mode' ? $$('#tMode button') : S.step === 'story' ? $$('#tStory button') : S.step === 'league' ? $$('#tLeague button') : [];
       case 'select': return duo() ? [] : [...$$('#charGrid .card'), $('#selGo')];
       case 'stage': return $$('#stageGrid .sc');
       case 'result': return $$('#resMenu button');
@@ -84,7 +84,7 @@
   function goBack() {
     A.play('back');
     switch (S.screen) {
-      case 'title': if (S.step === 'story') titleStep('mode'); else if (S.step === 'mode') titleStep('menu'); else if (S.step === 'menu') titleStep('press'); break;
+      case 'title': if (S.step === 'story' || S.step === 'league') titleStep('mode'); else if (S.step === 'mode') titleStep('menu'); else if (S.step === 'menu') titleStep('press'); break;
       case 'select': if (duo() && (S.sel.lock[0] || S.sel.lock[1])) { S.sel.lock = [false, false]; clearTimeout(S.duoT); updateDuo(); } else if (S.sel.phase === 'p2') { S.sel.phase = 'p1'; S.sel.cur = tileOf(S.sel.p1); setupSelect(); } else if (S.mode === 'vscpu' || S.mode === 'vs2p') { toMenu(); titleStep('mode'); } else toMenu(); break;
       case 'stage': S.sel.phase = S.mode === 'vs2p' ? 'p1' : 'p2'; S.sel.lock = [false, false]; show('s-select'); setupSelect(); break;
       case 'help': if (S.helpFrom === 'pause') { show('s-pause'); } else toMenu(); break;
@@ -96,7 +96,8 @@
 
   /* ---------- المقدمة (البوستر) والقائمة ---------- */
   function titleStep(step) {
-    S.step = step; $('#pressAny').hidden = step !== 'press'; $('#tMenu').hidden = step !== 'menu'; $('#tMode').hidden = step !== 'mode'; $('#tStory').hidden = step !== 'story';
+    S.step = step; $('#pressAny').hidden = step !== 'press'; $('#tMenu').hidden = step !== 'menu'; $('#tMode').hidden = step !== 'mode'; $('#tStory').hidden = step !== 'story'; $('#tLeague').hidden = step !== 'league';
+    if (step === 'mode') { const b = $('#leagueBtn'), open = leagueOpen(); b.classList.toggle('sealed', !open); b.querySelector('small').textContent = open ? 'قاتل الكل لين خو السره' : '🔒 خلّص القصة عشان ينفتح'; }
     if (S.screen === 'title') refreshFocus();
   }
   const INTRO = window.MajlisIntro;
@@ -105,13 +106,13 @@
     if (S.step !== 'press') return;
     A.unlock(); S.lockUntil = performance.now() + 250;
     if (!S.introDone) { S.introT0 = performance.now(); INTRO.start(); A.music('title'); titleStep('intro'); return; }   // أول مرة: المقدمة والأغنية
-    A.play('select'); S.titleT0 = Math.min(S.titleT0, performance.now() - 2000); titleStep('menu');
+    A.play('select'); S.titleT0 = Math.min(S.titleT0, performance.now() - 2000); titleStep('menu'); tryCar();
   }
   // بعد الانفجار (أو إذا ضغط يتخطى): الواجهة تنزل وبعدها الأزرار
   function endIntro() {
     if (S.introDone) return;
     S.introDone = true; S.titleT0 = performance.now(); S.lockUntil = performance.now() + 900;
-    setTimeout(() => { if (S.screen === 'title' && S.step === 'intro') titleStep('menu'); }, 800);
+    setTimeout(() => { if (S.screen === 'title' && S.step === 'intro') { titleStep('menu'); tryCar(); } }, 800);
   }
   function toMenu() {
     setTimeout(checkUpdate, 300);
@@ -136,6 +137,12 @@
     else if (a === 'single') openSelect('vscpu');
     else if (a === 'duo') openSelect('vs2p');
     else if (a === 'tback') titleStep('menu');
+    else if (a === 'league') {
+      if (!leagueOpen()) { A.play('noenergy'); toast('الدوري يبي لك تخلّص القصة أول 🔒', 2600); return; }
+      const L = loadLeague(); if (L && L.i > 0) { $('#lgContinue small').textContent = `${nm(L.hero)} • المباراة ${L.i + 1} من ${L.order.length} • ${L.score} نقطة`; titleStep('league'); } else openSelect('league');
+    }
+    else if (a === 'leagueContinue') { const L = loadLeague(); if (!L) { openSelect('league'); return; } S.mode = 'league'; S.league = L; startMatch(); }
+    else if (a === 'leagueNew') openSelect('league');
     else if (a === 'arcade' || a === 'training') openSelect(a);
     else if (a === 'help') { S.helpFrom = 'menu'; buildHelp(); show('s-help'); }
     else if (a === 'settings') openSettings('menu');
@@ -149,7 +156,7 @@
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { A.unlock(); goBack(); }));
 
   /* ---------- اختيار المقاتل (وجه كبير لكل جهة) ---------- */
-  const needsP2 = () => S.mode !== 'arcade' && S.mode !== 'storypick';
+  const needsP2 = () => !['arcade', 'storypick', 'league', 'bonus'].includes(S.mode);
   const who2 = () => S.mode === 'vs2p' ? 'P2' : S.mode === 'training' ? 'دمية التدريب' : 'CPU';
   function buildGrid() {
     const g = $('#charGrid'); g.innerHTML = ''; let i = 0; g.classList.toggle('six', ROWS[0] > 5);
@@ -166,7 +173,7 @@
   }
   function setupSelect() {
     buildGrid();
-    const hasDiff = (S.mode === 'arcade' || S.mode === 'vscpu'); let d = $('#diffBtn');
+    const hasDiff = (S.mode === 'arcade' || S.mode === 'vscpu' || S.mode === 'league'); let d = $('#diffBtn');
     if (!d) { d = document.createElement('button'); d.id = 'diffBtn'; d.className = 'sm'; $('#s-select').appendChild(d); d.addEventListener('click', () => { const o = ['easy', 'normal', 'hard']; S.diff = o[(o.indexOf(S.diff) + 1) % 3]; localStorage.setItem('majlis.diff', S.diff); updateDiff(); A.play('move'); }); }
     d.hidden = !hasDiff; updateDiff();
     let h = $('#duoHint'); if (!h) { h = document.createElement('p'); h.id = 'duoHint'; $('#s-select').appendChild(h); }
@@ -199,10 +206,10 @@
     R.clearPreviews();
     fillPrev(l, p1 ? hover : IDS[S.sel.p1], 'P1', '#2f8cff');
     fillPrev(r, p1 ? null : hover, who2(), '#e8414f'); r.style.visibility = needsP2() ? 'visible' : 'hidden';
-    $('#selTitle').textContent = S.mode === 'storypick' ? 'المعركة الأخيرة!' : S.mode === 'arcade' ? 'أركيد — اختر مقاتلك' : p1 ? (S.mode === 'vs2p' ? 'اللاعب 1: اختر مقاتلك' : 'اختر مقاتلك') : (S.mode === 'vs2p' ? 'اللاعب 2: اختر مقاتلك' : S.mode === 'training' ? 'اختر دمية التدريب' : 'اختر خصمك');
+    $('#selTitle').textContent = S.mode === 'storypick' ? 'المعركة الأخيرة!' : S.mode === 'arcade' ? 'أركيد — اختر مقاتلك' : S.mode === 'league' ? 'الدوري — اختر مقاتلك' : S.mode === 'bonus' ? 'تكسير السيارة — اختر مقاتلك' : p1 ? (S.mode === 'vs2p' ? 'اللاعب 1: اختر مقاتلك' : 'اختر مقاتلك') : (S.mode === 'vs2p' ? 'اللاعب 2: اختر مقاتلك' : S.mode === 'training' ? 'اختر دمية التدريب' : 'اختر خصمك');
     const g = $('#charGrid'); g.classList.toggle('second', !p1);
     $$('#charGrid .card').forEach((c, i) => { c.classList.toggle('p1', !p1 && TILES[i] === IDS[S.sel.p1]); const m = c.querySelector('.m1'); if (m) m.textContent = '1P'; });
-    $('#selGo').textContent = (p1 && needsP2()) ? 'اختيار ◀' : (S.mode === 'arcade' ? 'ابدأ الأركيد' : S.mode === 'storypick' ? 'للمعركة ◀' : 'التالي ◀');
+    $('#selGo').textContent = (p1 && needsP2()) ? 'اختيار ◀' : (S.mode === 'league' ? 'ابدأ الدوري' : S.mode === 'bonus' ? 'للسيارة ◀' : S.mode === 'arcade' ? 'ابدأ الأركيد' : S.mode === 'storypick' ? 'للمعركة ◀' : 'التالي ◀');
   }
   function confirmSelect() {
     A.play('select');
@@ -214,6 +221,8 @@
     if (S.sel.phase === 'p1') {
       S.sel.p1 = fi;
       if (S.mode === 'storypick') { STORY.picked(IDS[fi]); return; }
+      if (S.mode === 'league') { startLeague(); return; }
+      if (S.mode === 'bonus') { startMatch(); return; }
       if (!needsP2()) { startArcade(); return; }
       const list = openIds(); S.sel.phase = 'p2'; S.sel.p2 = IDS.indexOf(list[(list.indexOf(IDS[fi]) + 1) % list.length]); S.sel.cur = tileOf(S.sel.p2); focusIdx = S.sel.cur; applyFocus(); updateSelect();
     } else { if (fi === S.sel.p1) { A.play('noenergy'); toast('هذا المقاتل مأخوذ، اختر غيره'); return; } S.sel.p2 = fi; openStages(); }
@@ -296,6 +305,28 @@
     S.arcade = { opp, stages, idx: 0, won: 0 }; startMatch();
   }
 
+  /* ---------- الدوري: تقاتل الكل واحد واحد، وآخرهم خو السره. بالنص جولة تكسير السيارة ---------- */
+  const LEAGUE_KEY = 'majlis.league';
+  const leagueOpen = () => UNLOCK.villainsOpen();   // الأشرار ما ينفتحون إلا إذا خلصت القصة
+  function loadLeague() { try { const L = JSON.parse(localStorage.getItem(LEAGUE_KEY)); return L && D.chars[L.hero] && L.order.every(id => D.chars[id]) && L.i < L.order.length ? L : null; } catch (e) { return null; } }
+  function saveLeague() { try { if (S.league && S.league.i < S.league.order.length) localStorage.setItem(LEAGUE_KEY, JSON.stringify(S.league)); else localStorage.removeItem(LEAGUE_KEY); } catch (e) {} }
+  const bonusDue = L => !L.bonusDone && L.i >= Math.floor(L.order.length / 2);
+  function startLeague() {
+    const hero = IDS[S.sel.p1];
+    const order = IDS.filter(id => id !== hero && !UNLOCK.VILLAINS.includes(id)).sort(() => Math.random() - 0.5).concat(UNLOCK.VILLAINS.filter(id => id !== hero));
+    S.league = { hero, order, i: 0, score: 0, bonusDone: false }; saveLeague(); startMatch();
+  }
+  const isCarRound = () => S.mode === 'bonus' || S.mode === 'league' && bonusDue(S.league);
+  function startBonus() {
+    const hero = S.mode === 'league' ? S.league.hero : IDS[S.sel.p1];
+    const stage = Math.max(0, D.stages.findIndex(s => s.id === 'courtyard'));
+    I.setTwoPlayers(false); I.clear();
+    S.match = new E.Match({ data: D, p1: { id: hero, human: true }, p2: { id: 'solar', human: true }, stage, car: true });
+    R.prepare([hero]); BONUS.reset(); S.vfx = []; S.resultShown = false; S.paused = false; S.backdropStage = D.stages[stage].id;
+    clearTimeout(S.vsT); S.vsOn = false; R.clearPreviews(); hideAll(); setupHud(); $('#hud').hidden = false; S.screen = 'fight'; updateTouch(); acc = 0; onEvents(S.match);
+  }
+  function tryCar() { if (/[?&]car\b/.test(location.search) && !S.carTried) { S.carTried = true; openSelect('bonus'); } }
+
   /* ---------- بدء المباراة ---------- */
   // موسيقى الجولات: لكل جولة مجموعتها، وكل مباراة جديدة تاخذ المقطوعة اللي بعدها
   const TRACKS = { 1: ['round1', 'round1b', 'round1c', 'round1d'], 2: ['round2', 'round2b', 'round2c', 'round2d'], 3: ['round3', 'round3b', 'round3c'] };
@@ -303,7 +334,9 @@
   const track = n => TRACKS[n][Math.max(0, matchNo - 1) % TRACKS[n].length];
   function startMatch() {
     localStorage.setItem('majlis.matchNo', ++matchNo);
+    if (isCarRound()) { startBonus(); return; }
     const mode = S.mode; let p1 = IDS[S.sel.p1], p2 = IDS[S.sel.p2], stage = S.stage;
+    if (mode === 'league') { const L = S.league; p1 = L.hero; p2 = L.order[L.i]; stage = p2 === 'khu' ? D.stages.findIndex(s => s.id === 'majlis') : (L.i * 4 + 2) % D.stages.length; }
     if (mode === 'arcade') { p2 = S.arcade.opp[S.arcade.idx]; stage = S.arcade.stages[S.arcade.idx]; }
     const story = mode === 'story' ? S.story : null; if (story) { p1 = story.p1.id; p2 = story.p2.id; stage = story.stage; }
     I.setTwoPlayers(mode === 'vs2p'); I.clear();
@@ -313,7 +346,7 @@
     show('s-vs'); const vs = $('#s-vs'); A.music((story && story.music) || null);   // سكوت لحظة التصادم
     R.clearPreviews();
     [['.l', p1], ['.r', p2]].forEach(([sel, id]) => { const e = vs.querySelector('.vside' + sel); e.querySelector('.bigface').src = `img/chars/${id}_portrait.webp`; e.style.setProperty('--acc', COL[id]); e.querySelector('b').textContent = nm(id); e.querySelector('b').style.color = COL[id]; e.querySelector('i').textContent = nm(id, 'en'); R.addPreview(e.querySelector('canvas'), id); });
-    $('#vsStage').textContent = D.stages[stage].ar; $('#vsRound').textContent = story ? story.label : mode === 'arcade' ? `الأركيد — المعركة ${S.arcade.idx + 1} من ${S.arcade.opp.length}` : mode === 'training' ? 'وضع التدريب' : mode === 'vs2p' ? 'لاعب ضد لاعب' : 'قتال ضد الكمبيوتر';
+    $('#vsStage').textContent = D.stages[stage].ar; $('#vsRound').textContent = story ? story.label : mode === 'league' ? (p2 === 'khu' ? 'الدوري — المباراة الأخيرة!' : `الدوري — المباراة ${S.league.i + 1} من ${S.league.order.length}`) : mode === 'arcade' ? `الأركيد — المعركة ${S.arcade.idx + 1} من ${S.arcade.opp.length}` : mode === 'training' ? 'وضع التدريب' : mode === 'vs2p' ? 'لاعب ضد لاعب' : 'قتال ضد الكمبيوتر';
     vs.querySelector('.vside.r').classList.toggle('red', !!(story && story.p2.red)); $('#face2').classList.toggle('red', !!(story && story.p2.red));
     clearTimeout(S.vsT); S.vsOn = true;
     S.vsT = setTimeout(beginFight, mode === 'training' ? 1400 : 3000);
@@ -332,8 +365,10 @@
       $('#name' + n).textContent = nm(id); $('#name' + n).style.color = COL[id]; $('#face' + n).src = `img/chars/${id}_portrait.webp`; $('#face' + n).style.setProperty('--acc', COL[id]);
     });
     $('#tag1').textContent = 'P1'; $('#tag2').textContent = S.mode === 'vs2p' ? 'P2' : S.mode === 'training' ? 'دمية' : 'CPU';
-    const pips = n => { const el = $('#pips' + n); el.innerHTML = ''; if (m.training) return; for (let k = 0; k < m.winsNeeded; k++) { const s = document.createElement('i'); s.className = 'pip'; el.appendChild(s); } };
+    const pips = n => { const el = $('#pips' + n); el.innerHTML = ''; if (m.training || m.car) return; for (let k = 0; k < m.winsNeeded; k++) { const s = document.createElement('i'); s.className = 'pip'; el.appendChild(s); } };
     pips(1); pips(2);
+    $('#hud2').classList.toggle('car', !!m.car);
+    if (m.car) { $('#name2').textContent = 'السيارة'; $('#name2').style.color = '#ffd25a'; $('#face2').src = 'img/bonus/car_face.webp'; $('#face2').style.setProperty('--acc', '#ffd25a'); $('#face2').classList.remove('red'); $('#tag2').textContent = 'كسّرها'; }
     $('#trainInfo').hidden = !m.training; $('#trainInfo').textContent = isTouchDevice() ? 'تدريب' : 'تدريب • R إعادة المواقع • Esc قائمة'; $('#timer').style.visibility = m.training ? 'hidden' : 'visible';
     $('#hits1').classList.remove('on'); $('#hits2').classList.remove('on');
   }
@@ -372,7 +407,7 @@
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
       switch (e.type) {
-        case 'round': { const last = m.winsNeeded > 1 && m.score[0] === m.winsNeeded - 1 && m.score[1] === m.winsNeeded - 1; A.music((S.mode === 'story' && S.story && S.story.music) || track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : m.winsNeeded === 1 && m.round === 1 ? 'استعد' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
+        case 'round': { if (m.car) { A.music(track(2)); banner('جولة إضافية<small>كسّر السيارة خلال دقيقتين!</small>', true); break; } const last = m.winsNeeded > 1 && m.score[0] === m.winsNeeded - 1 && m.score[1] === m.winsNeeded - 1; A.music((S.mode === 'story' && S.story && S.story.music) || track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : m.winsNeeded === 1 && m.round === 1 ? 'استعد' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
         case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name === 'light' && kit.swing) A.play(kit.swing); else if (e.name !== 'combo') A.play('swing'); else if (!kit.fire && !kit.silent) A.play('beam'); if (e.name !== 'combo' && e.name !== 'super') say(m, e.slot, 'atk'); break; }
@@ -399,6 +434,13 @@
         case 'pair': A.play('pair'); break;
         case 'quake': A.play('iron_slam'); A.play('thud'); break;
         case 'blast': A.play('boom_big'); break;
+        case 'carhit': {
+          const c = m.car; R.spark(S.vfx, c.left + Math.random() * 110, floor - (70 + Math.random() * 170), e.special || e.heavy ? 'bigspark' : 'spark');
+          A.play(e.special ? 'boom' : e.blade ? 'sword_hit' : e.heavy ? 'heavy' : 'light'); BONUS.onEvent(m, e);
+          const el = $('#hits2'); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); break; }
+        case 'carstage': A.play('sword_clash'); if (e.n > 2) A.play('iron_slam'); BONUS.onEvent(m, e); break;
+        case 'carboom': A.play('boom_big'); A.play('ko'); banner('تكسّرت!', true); break;
+        case 'bonustime': banner('انتهى الوقت', true); A.play('time'); break;
         case 'noenergy': A.play('noenergy'); toast('الطاقة أقل من 75%'); break;
         case 'hits': { const el = $('#hits' + (e.slot + 1)); el.innerHTML = `${e.n}<small>ضربات</small>`; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300); break; }
         case 'jump': case 'dash': A.play('jump'); break; case 'meteor': A.play('zap'); break; case 'land': A.play('land'); break; case 'thud': A.play('thud'); break;
@@ -413,8 +455,8 @@
   /* ---------- HUD ---------- */
   function updateHud(m) {
     [0, 1].forEach(i => {
-      const f = m.f[i], n = i + 1;
-      $('#hp' + n).style.width = Math.max(0, f.hp) + '%'; $('#hpghost' + n).style.width = Math.max(0, f.hp) + '%';
+      const f = m.f[i], n = i + 1, hp = m.car && i === 1 ? m.car.hp / m.car.max * 100 : Math.max(0, f.hp);
+      $('#hp' + n).style.width = hp + '%'; $('#hpghost' + n).style.width = hp + '%';
       const en = $('#en' + n); en.style.width = f.energy + '%'; en.parentElement.classList.toggle('full', f.energy >= CFG.superCost);
       const sp = $('#pips' + n).children; for (let k = 0; k < sp.length; k++) sp[k].classList.toggle('on', k < m.score[i]);
       const cm = $('#cm' + n).children; for (let k = 0; k < cm.length; k++) cm[k].classList.toggle('on', f.pending != null && m.now - f.pending <= 0.8);
@@ -438,6 +480,7 @@
   /* ---------- نهاية المباراة ---------- */
   function showResult() {
     const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id;
+    if (m.car) { showCarResult(m); return; }
     if (S.mode === 'story' && w === 0) { endMatch(); $('#superBanner').className = ''; STORY.won(); return; }
     A.music('result');
     const win = w === 0 || m.slots[1].human; const names = nm(id);
@@ -446,6 +489,18 @@
     $('#resName').textContent = names; $('#resName').style.color = COL[id]; $('#resSub').textContent = `الجولات ${m.score[0]} - ${m.score[1]}`;
     const menu = $('#resMenu'); menu.innerHTML = ''; const add = (t, act) => { const b = document.createElement('button'); b.className = 'sm'; b.style.fontSize = '2.3cqw'; b.textContent = t; b.dataset.act = act; menu.appendChild(b); };
     if (S.mode === 'story') { $('#resTag').textContent = 'خسرت المعركة'; $('#resSub').textContent = 'القصة ما تخلص هني.. جرّب مرة ثانية!'; add('إعادة المحاولة', 'storyRetry'); add('القائمة الرئيسية', 'menu'); }
+    else if (S.mode === 'league') {
+      const L = S.league, total = L.order.length;
+      if (w === 0) {
+        const pts = 1000 + Math.round(m.f[0].hp) * 10; L.score += pts; L.i++; saveLeague();
+        if (L.i >= total) {
+          const best = Math.max(L.score, +localStorage.getItem('majlis.leagueBest') || 0); localStorage.setItem('majlis.leagueBest', best);
+          $('#resTag').textContent = '🏆 بطل الدوري!'; $('#resSub').textContent = `هزمت الكل وآخرهم ${nm(L.order[total - 1])} • ${L.score} نقطة (أعلى نتيجة ${best})`; add('دوري جديد', 'leagueAgain'); add('القائمة الرئيسية', 'menu');
+        } else {
+          $('#resSub').textContent = `فزت ${L.i} من ${total} • ${L.score} نقطة • الجاي: ${bonusDue(L) ? 'تكسير السيارة 🚗' : nm(L.order[L.i])}`; add('التالي ◀', 'next'); add('القائمة الرئيسية', 'menu');
+        }
+      } else { $('#resSub').textContent = `تقدمك محفوظ: ${L.i} من ${total} • ${L.score} نقطة`; add('إعادة المحاولة', 'again'); add('القائمة الرئيسية', 'menu'); }
+    }
     else if (S.mode === 'arcade') {
       if (w === 0) { S.arcade.won++; if (S.arcade.idx >= S.arcade.opp.length - 1) { $('#resTag').textContent = '🏆 بطل المجلس!'; $('#resSub').textContent = `هزمت كل المقاتلين — ${nm(IDS[S.sel.p1])} هو الأقوى!`; add('أركيد من جديد', 'arcadeAgain'); add('القائمة الرئيسية', 'menu'); }
         else { $('#resSub').textContent = `الخصم التالي: ${nm(S.arcade.opp[S.arcade.idx + 1])}`; add('التالي ◀', 'next'); add('القائمة الرئيسية', 'menu'); } }
@@ -453,9 +508,20 @@
     } else { add('إعادة المباراة', 'again'); add('اختيار المقاتلين', 'select'); add('القائمة الرئيسية', 'menu'); }
     $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; show('s-result'); R.addPreview($('#s-result canvas'), id); I.setTwoPlayers(false); updateTouch();
   }
+  function showCarResult(m) {
+    const c = m.car, hero = m.slots[0].id, L = S.mode === 'league' ? S.league : null;
+    const pts = (c.max - c.hp) * 5 + (c.broken ? 5000 + Math.floor(c.timeLeft) * 100 : 0);
+    if (L) { L.score += pts; L.bonusDone = true; saveLeague(); }
+    A.music('result'); A.play(c.broken ? 'winner' : 'you_lose');
+    $('#resTag').textContent = 'الجولة الإضافية'; $('#resName').textContent = c.broken ? 'كسّرت السيارة!' : 'السيارة صمدت'; $('#resName').style.color = c.broken ? '#ffd25a' : '#cfe0ff';
+    $('#resSub').textContent = `${c.hits} ضربة • +${pts} نقطة` + (L ? ` • المجموع ${L.score}` : '');
+    const menu = $('#resMenu'); menu.innerHTML = ''; const add = (t, act) => { const b = document.createElement('button'); b.className = 'sm'; b.style.fontSize = '2.3cqw'; b.textContent = t; b.dataset.act = act; menu.appendChild(b); };
+    if (L) add('كمّل الدوري ◀', 'next'); else add('مرة ثانية', 'again'); add('القائمة الرئيسية', 'menu');
+    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; $('#hits2').classList.remove('on'); show('s-result'); R.addPreview($('#s-result canvas'), hero); updateTouch();
+  }
   $('#resMenu').addEventListener('click', e => {
     const b = e.target.closest('button[data-act]'); if (!b) return; A.unlock(); A.play('select'); const a = b.dataset.act;
-    if (a === 'storyRetry') STORY.retry(); else if (a === 'again') startMatch(); else if (a === 'next') { S.arcade.idx++; startMatch(); } else if (a === 'arcadeAgain') startArcade();
+    if (a === 'storyRetry') STORY.retry(); else if (a === 'again') startMatch(); else if (a === 'next') { if (S.mode === 'arcade') S.arcade.idx++; startMatch(); } else if (a === 'leagueAgain') { endMatch(); openSelect('league'); } else if (a === 'arcadeAgain') startArcade();
     else if (a === 'select') { endMatch(); S.sel.phase = 'p1'; show('s-select'); setupSelect(); } else toMenu();
   });
 
@@ -573,6 +639,7 @@
         m.step(E.STEP, [in0, in1]); onEvents(m); acc -= E.STEP;
       }
       S.vfx.forEach(v => v.t += dt); S.vfx = S.vfx.filter(v => v.t < v.life).slice(-4);
+      if (m.car) BONUS.update(dt, m);
       updateHud(m);
       if (S.matchEndTimer > 0) { S.matchEndTimer -= dt; if (S.matchEndTimer <= 0 && !S.resultShown) showResult(); }
     } else acc = 0;
@@ -585,7 +652,7 @@
     else if (S.screen === 'title') {
       if (!S.introDone && S.step === 'press') INTRO.waiting(ctx, now / 1000);
       else if (!S.introDone && S.step === 'intro') { const t = (now - S.introT0) / 1000; INTRO.frame(ctx, t); if (t >= INTRO.LEN) endIntro(); }
-      else { TITLE.draw(ctx, (now - S.titleT0) / 1000, S.step === 'mode' ? 190 : S.step === 'story' ? 170 : S.step === 'menu' ? 50 : 0); INTRO.after(ctx, (now - S.titleT0) / 1000); }
+      else { TITLE.draw(ctx, (now - S.titleT0) / 1000, S.step === 'mode' ? 235 : S.step === 'story' || S.step === 'league' ? 170 : S.step === 'menu' ? 50 : 0); INTRO.after(ctx, (now - S.titleT0) / 1000); }
     }
     else if (S.screen !== 'select' && now - S.bgT > 32) { S.bgT = now; R.drawBackdrop(ctx, now / 1000, S.backdropStage); }   // شاشة الاختيار تغطي الخلفية كلها فما نرسمها
     R.tickPreviews(now);
@@ -604,7 +671,7 @@
   function sim(sec) { const m = S.match; if (!m) return; for (let t = 0; t < sec; t += E.STEP) { m.step(E.STEP, [I.poll(0), S.mode === 'vs2p' ? I.poll(1) : E.IN0]); onEvents(m); S.vfx.forEach(v => v.t += E.STEP); S.vfx = S.vfx.filter(v => v.t < v.life); } updateHud(m); R.drawMatch(ctx, m, S.vfx); }
   /* ---------- طور القصة ---------- */
   STORY.init({
-    unlocked: ids => toast('🔓 انفتح لك: ' + ids.map(i => nm(i)).join(' و ') + ' — تقدر تختاره بالفردي والثنائي', 4200),
+    unlocked: ids => toast('🔓 انفتح لك: ' + ids.map(i => nm(i)).join(' و ') + (ids.includes('khu') ? ' — وانفتح 🏆 الدوري!' : ' — تقدر تختاره بالفردي والثنائي'), 4200),
     showStory() { endMatch(); $('#superBanner').className = ''; I.setTwoPlayers(false); show('s-story'); },
     startFight(spec) { S.mode = 'story'; S.story = spec; startMatch(); },
     pickHero() { openSelect('storypick'); toast('اختر اللاعب اللي بتقاتل معه'); },

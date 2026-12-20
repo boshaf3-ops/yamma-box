@@ -226,6 +226,13 @@ html[data-device=phone] #pauseMenu button{font-size:2.8cqw}
 @keyframes wave{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(5)}}
 
 /* ---------- طور القصة ---------- */
+.tpanel .big.league{background:linear-gradient(#8a5a10ee,#3a2204ee);border-color:#ffd25a}
+.tpanel .big.league:hover,.tpanel .big.league.focus{background:linear-gradient(#ffd25a,#ff7a1f)}
+.tpanel .big.sealed{filter:grayscale(.85) brightness(.8)}
+#hud2.car .bar.en{visibility:hidden}
+#tLeague{gap:.9cqh}
+#tLeague .big{padding-top:0;padding-bottom:.4cqh;font-size:2.5cqw}
+#tLeague .big small{font-size:1.15cqw;line-height:1.2}
 .tpanel .big.story{background:linear-gradient(#5b2aa8ee,#24104eee);border-color:#ffd25a}
 .tpanel .big.story:hover,.tpanel .big.story.focus{background:linear-gradient(#ffd25a,#ff7a1f)}
 #tMode,#tStory{gap:.9cqh}
