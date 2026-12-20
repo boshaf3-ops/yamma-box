@@ -28,6 +28,7 @@
   // صور مقاتلي المباراة مفكوكة وجاهزة، عشان ما يفكها المتصفح وسط الضرب
   const ready = {};
   R.prepare = function (list) {
+    if (window.MajlisResults) window.MajlisResults.prepare(list);
     if (!window.createImageBitmap) return;
     Object.keys(ready).forEach(id => { if (!list.includes(id)) { const o = ready[id]; delete ready[id]; if (o.a) o.a.close(); if (o.h) o.h.close(); } });
     list.forEach(id => {
@@ -198,6 +199,7 @@
     ctx.restore();
   };
 
+  let roundOver = false, keepIn = 0;
   function drawFighter(ctx, f, cam, floorY) {
     const s = R.scale * (D.chars[f.id].size || 1), p = poseOf(f);
     const x = f.x - cam, gy = floorY - (f.base || 0);
@@ -207,6 +209,9 @@
     ctx.save(); ctx.globalAlpha = 0.34 * (1 - h / 500); ctx.fillStyle = '#05070f'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw, 12 * s * (1 - h / 900), 0, 0, 7); ctx.fill(); ctx.restore();
     if (f.red) { ctx.save(); ctx.globalAlpha = 0.3 + 0.12 * Math.sin(performance.now() / 180); ctx.fillStyle = '#ff1a1a'; ctx.beginPath(); ctx.ellipse(x, gy + 4, sw * 1.35, 18 * s, 0, 0, 7); ctx.fill(); ctx.restore(); }
     const jx = (f.state === 'hit' || f.state === 'blockstun') && f.t < 0.12 ? (Math.random() - 0.5) * 5 : 0;
+    // انتهت الجولة: الفايز يسوي حركة نصره، والخاسر يحاول يوقف ويقعد
+    const res = roundOver && (f.state === 'win' ? 'win' : f.state === 'ko' || f.lost ? 'lose' : null), wait = res === 'lose' ? 0.3 : 0;
+    if (res && (f.resT || 0) > wait && window.MajlisResults && window.MajlisResults.draw(ctx, f.id, res, f.resT - wait, x, gy - f.y, s, { flip: f.face < 0, keepIn: keepIn, exit: true })) return;
     if (f.aura) R.drawAura(ctx, f.aura, x, gy - f.y, s, false);
     if (p.hurt !== undefined) drawHurt(ctx, f.id, p.hurt, x + jx, gy - f.y + (p.hurt >= 3 ? 6 : 0), s, f.face, f.flash);
     else {
@@ -529,7 +534,9 @@
     }
     const shown = m.car ? m.players() : m.f;   // بجولة السيارة الهدف مخفي
     // المقاتلون: الأبعد عن الكاميرا أولاً، الذي يهاجم أمام
-    const order = shown.slice().sort((a, b) => (a.state === 'attack' || a.state === 'jump') - (b.state === 'attack' || b.state === 'jump'));
+    roundOver = m.phase === 'roundend' || m.phase === 'matchend' || m.phase === 'bonusover'; keepIn = m.car ? 0 : 1280;
+    const front = f => f.state === 'attack' || f.state === 'jump' || f.state === 'win' ? 1 : 0;
+    const order = shown.slice().sort((a, b) => front(a) - front(b));
     for (const q of m.trails) safe(drawTrailMark, ctx, q, cam, floorY);
     for (const f of order) safe(drawFighter, ctx, f, cam, floorY);
     for (const f of shown) safe(drawAura, ctx, m, f, cam, floorY - (f.base || 0));
@@ -559,13 +566,19 @@
   /* ---------- معاينة متحركة داخل عنصر canvas ---------- */
   const previews = new Set();
   const SEQ = ['idle', 'jab', 'idle', 'kick', 'idle', 'combo', 'idle', 'super'];
-  R.addPreview = function (cv, id) { const o = { cv, id, t0: performance.now() }; previews.add(o); return o; };
+  R.addPreview = function (cv, id, kind) { const o = { cv, id, kind, t0: performance.now() }; if (kind && window.MajlisResults) window.MajlisResults.load(id); previews.add(o); return o; };
   R.clearPreviews = function () { previews.clear(); };
   let lastTick = 0;
   R.tickPreviews = function (now) {
     if (!previews.size || now - lastTick < 30) return; lastTick = now;   // 30 لقطة بالثانية تكفي للمعاينة
     previews.forEach(p => {
       if (!p.cv.isConnected || p.cv.offsetParent === null) return; const A = D.chars[p.id], im = mini[p.id]; if (!A || !im || !im.naturalWidth) return;
+      const RS = window.MajlisResults;
+      if (p.kind && RS && RS.ready(p.id, p.kind)) {   // شاشة النتيجة: حركة النصر أو الخسارة
+        const I = RS.INFO[p.id], k = p.kind === 'win' ? I.kv : I.kd, s = p.kind === 'win' ? Math.min(1.05, 312 / ((I.ext[1] - I.ext[0]) * k)) : 1.05;
+        const x = p.kind === 'win' ? 160 - (I.ext[0] + I.ext[1]) / 2 * k * s : 160, c = p.cv.getContext('2d');
+        c.clearRect(0, 0, 320, 280); RS.draw(c, p.id, p.kind, (now - p.t0) / 1000, x, 272, s); p.key = null; return;
+      }
       let t = ((now - p.t0) / 1000) % 14, fr = 0;
       const still = A.anims.idle.frames[0]; let sq = 1;
       if (t < 1.8) { fr = still; sq = breath(t); }

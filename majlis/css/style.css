@@ -170,6 +170,8 @@ kbd{display:inline-block;min-width:1.6em;padding:0 .4em;margin:0 .1em;border-rad
 #banner,#superBanner{will-change:transform,opacity;position:absolute;left:0;right:0;top:34%;text-align:center;z-index:4;pointer-events:none;font-weight:1000;font-size:11cqw;line-height:1;color:#fff;-webkit-text-stroke:.4cqw #3a1200;paint-order:stroke fill;text-shadow:0 .8cqw 0 #8a2a00,0 0 3cqw #ffb23a;opacity:0}
 #banner.show{animation:ban .8s ease-out forwards}
 #banner.hold{opacity:1;animation:ban2 .3s ease-out}
+#banner.top{top:21%;font-size:5.8cqw}
+#banner.top small{font-size:2.5cqw}
 #banner.pop{top:21%;font-size:5.4cqw;animation:banpop 1.1s ease-out forwards}
 #banner.pop::before{content:'';position:absolute;left:50%;top:50%;width:56cqw;height:13cqw;margin:-6.5cqw 0 0 -28cqw;border-radius:50%;z-index:-1;background:radial-gradient(closest-side,#fff8d0,#ffb02ecc 38%,#ff4a0066 62%,transparent);animation:banburst .55s ease-out forwards}
 @keyframes banpop{0%{opacity:0;transform:scale(2.6)}10%{opacity:1;transform:scale(.85)}18%{transform:scale(1.12)}26%,72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.45)}}
@@ -317,4 +319,28 @@ html[data-device=phone] .stbtns button{font-size:2cqw;padding:.55em .9em}
 .towbtns{position:absolute;left:3cqw;bottom:2cqw;display:flex;flex-direction:column;align-items:center;gap:1cqw;z-index:2}
 #towGo{font-size:2.8cqw;padding:.4em 1.6em}
 #towGo.focus,#towMenu.focus{box-shadow:0 0 2.5cqw #ffd25a;outline:.25cqw solid #fff}
+
+/* ===== شاشة «خسرت» ===== */
+#s-lose{background:#04060f99;overflow:hidden}
+#loseShade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.losecol{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4cqw}
+.losetitle{margin:0;font-size:5.4cqw;font-weight:1000;color:#ff3b3b;-webkit-text-stroke:.3cqw #2a0000;paint-order:stroke fill}
+#loseNum{font-size:8cqw;line-height:1;font-weight:1000;color:#ffd25a;text-shadow:0 .5cqw 0 #7a2400,0 0 2cqw #ffb23a;direction:ltr;min-width:12cqw;text-align:center}
+#loseNum.pop{animation:losenum .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes losenum{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
+.loserow{display:flex;direction:ltr;align-items:center;justify-content:center;gap:1cqw}
+.loserow canvas{width:46cqw;height:26.6cqw}
+.loserow button{width:20cqw;font-size:2.4cqw;font-weight:1000;padding:.6em .2em;border-radius:1cqw;color:#fff;border:.3cqw solid #ffd25a;box-shadow:0 .5cqh 0 #000a;direction:rtl}
+#loseRetry{background:linear-gradient(#1f9a4c,#0b4a22)}
+#loseQuit{background:linear-gradient(#b42318,#5a0b06)}
+.loserow button.focus,.loserow button:hover{outline:.3cqw solid #fff;box-shadow:0 0 3cqw #ffd25a;transform:scale(1.07)}
+#loseSub{margin:0;font-size:1.8cqw;color:#cfe0ff;min-height:2.4cqw}
+#gameOver{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none}
+#gameOver b{font-size:12cqw;font-weight:1000;color:#e50914;direction:ltr;letter-spacing:.3cqw;text-shadow:0 .6cqw 0 #4a0000,0 0 4cqw #ff0000aa}
+#s-lose.retry .loserow button,#s-lose.retry #loseNum,#s-lose.retry #loseSub,#s-lose.retry .losetitle{visibility:hidden}
+#s-lose.over .loserow button,#s-lose.over #loseNum,#s-lose.over #loseSub,#s-lose.over .losetitle{visibility:hidden}
+#s-lose.over #loseShade{opacity:1;transition:opacity 1.5s ease-in}
+#s-lose.over .losecol{opacity:0;transition:opacity 1.2s ease-in 1.3s}
+#s-lose.over #gameOver{opacity:1;animation:gameover .6s cubic-bezier(.2,1.5,.4,1)}
+@keyframes gameover{0%{transform:scale(3);opacity:0}100%{transform:scale(1);opacity:1}}
 

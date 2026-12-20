@@ -115,6 +115,17 @@
     <nav class="menu row" id="resMenu"></nav>
   </section>
 
+  <section class="screen" id="s-lose" hidden>
+    <div id="loseShade"></div>
+    <div class="losecol">
+      <h2 class="losetitle">خسرت!</h2>
+      <div id="loseNum">10</div>
+      <div class="loserow"><button id="loseQuit">انسحاب</button><canvas id="loseCv" width="760" height="440"></canvas><button id="loseRetry">إعادة المباراة</button></div>
+      <p id="loseSub"></p>
+    </div>
+    <div id="gameOver"><b>GAME OVER</b></div>
+  </section>
+
   <section class="screen" id="s-pause" hidden>
     <h2>إيقاف مؤقت</h2>
     <nav class="menu" id="pauseMenu">
@@ -191,6 +202,8 @@
 <script src="js/input.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/eyes.js"></script>
+<script src="js/results_data.js"></script>
+<script src="js/results.js"></script>
 <script src="js/render.js"></script>
 <script src="js/bonus.js"></script>
 <script src="js/title.js"></script>

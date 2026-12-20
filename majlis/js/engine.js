@@ -402,7 +402,7 @@ class Match {
     if (w.y > 0 || w.state === 'jump') { w.vy += 2700 * d; w.y = Math.max(0, w.y - w.vy * d); if (w.y === 0) { w.state = 'idle'; w.airAtk = null; w.animT = 0; } }
     if (this.koStage === 'fall') { if (l.state !== 'fall') { this.koStage = 'down'; this.phaseT = 0; } return; }
     if (this.phaseT > 1.6) {
-      const n = 1 - this.koSlot; this.score[n]++; w.state = 'win'; w.action = null; w.y = 0; w.t = 0; w.animT = 0; this.phase = 'roundend'; this.phaseT = 0; this.roundWinner = n;
+      const n = 1 - this.koSlot; this.score[n]++; w.state = 'win'; w.action = null; w.y = 0; w.t = 0; w.animT = 0; l.lost = true; this.phase = 'roundend'; this.phaseT = 0; this.roundWinner = n;
       this.emit('roundwin', { slot: n, perfect: w.hp >= 100 });
       if (this.score[n] >= this.winsNeeded) this.matchWinner = n;
     }
@@ -651,6 +651,8 @@ class Match {
     this.fx = this.fx.filter(f => (f.t += dt) < f.life);
     if (this.car) this.car.flash = Math.max(0, this.car.flash - dt);
     this.phaseT += dt;
+    // وقت حركة النصر/الخسارة بعد ما تخلص الجولة
+    if (this.phase === 'roundend' || this.phase === 'matchend' || this.phase === 'bonusover') this.f.forEach(x => { if (x.state === 'win' || x.state === 'ko' || x.lost) x.resT = (x.resT || 0) + dt; });
     const ins = [inputs && inputs[0] || IN0, inputs && inputs[1] || IN0];
     // مؤقتات التوقف (ضربة / سوبر)
     if (this.freeze > 0 || this.hitstop > 0) {
@@ -709,7 +711,7 @@ class Match {
         if (pl.hp < 100 && this.now - (pl.lastHit || 0) > 2) pl.hp = Math.min(100, pl.hp + 40 * dt);
       }
     }
-    if (this.phase === 'roundend' && this.phaseT > 2.6) {
+    if (this.phase === 'roundend' && this.phaseT > 3.2) {
       if (this.matchWinner >= 0) { this.phase = 'matchend'; this.phaseT = 0; this.emit('matchend', { slot: this.matchWinner }); }
       else this.startRound();
     } else if (this.phase === 'draw' && this.phaseT > 2.2) { this.startRound(); }

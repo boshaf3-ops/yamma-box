@@ -21,7 +21,7 @@
   const tileOf = fi => TILES.indexOf(IDS[fi]);
   const TITLE = window.MajlisTitle;
   const cv = $('#cv'), ctx = cv.getContext('2d');
-  const SCREENS = ['s-title', 's-select', 's-stage', 's-vs', 's-result', 's-pause', 's-help', 's-settings', 's-story', 's-tower'];
+  const SCREENS = ['s-title', 's-select', 's-stage', 's-vs', 's-result', 's-pause', 's-help', 's-settings', 's-story', 's-tower', 's-lose'];
 
   /* ---------- الأسماء (ثابتة من config) ---------- */
   const nm = (id, k) => CFG.names[id][k || 'ar'];
@@ -46,6 +46,7 @@
       case 'stage': return $$('#stageGrid .sc');
       case 'result': return $$('#resMenu button');
       case 'tower': return $$('#s-tower button');
+      case 'lose': return S.lose && S.lose.phase === 'count' ? $$('#s-lose button') : [];
       case 'pause': return $$('#pauseMenu button');
       case 'help': return $$('#s-help [data-back]');
       case 'settings': return [...$$('#s-settings .setbody button'), $('#s-settings [data-back]')];
@@ -83,6 +84,7 @@
     el.click();
   }
   function goBack() {
+    if (S.screen === 'lose') return;   // الاختيار بالزرين بس
     A.play('back');
     switch (S.screen) {
       case 'title': if (S.step === 'story' || S.step === 'league' || S.step === 'smash') titleStep('mode'); else if (S.step === 'mode') titleStep('menu'); else if (S.step === 'menu') titleStep('press'); break;
@@ -448,7 +450,7 @@
 
   /* ---------- لافتات ---------- */
   function banner(html, hold) {
-    const b = $('#banner'); b.className = ''; void b.offsetWidth; b.innerHTML = html; b.style.opacity = ''; b.classList.add(hold === 'pop' ? 'pop' : hold ? 'hold' : 'show');   // pop: فوق، تنفجر بسرعة وتختفي
+    const b = $('#banner'); b.className = ''; void b.offsetWidth; b.innerHTML = html; b.style.opacity = ''; b.classList.add(hold === 'pop' ? 'pop' : hold ? 'hold' : 'show'); if (hold === 'top') b.classList.add('top');   // pop: فوق، تنفجر بسرعة وتختفي
   }
   function superBanner(text, col) { const b = $('#superBanner'); b.style.setProperty('--acc', col); b.className = ''; void b.offsetWidth; b.textContent = text; b.classList.add('show'); }
 
@@ -472,6 +474,8 @@
   };
   // مدة الشحن = من بداية الحركة إلى الإطلاق (السوبر يسبقه توقف 0.55 ثانية)
   const CHARGE = { combo: 0.42, super: 1.15 };
+
+  const WIN_SFX = { osama: 'sword_swing', ammar: 'bike_bell', boku: 'ship_horn', khu: 'thud', rose: 'jump', gale: 'jump' };   // صوت مع حركة النصر
 
   /* ---------- أحداث المحرك ---------- */
   const say = (m, slot, kind) => A.voice(slot, m.f[slot].id, kind);   // صوت اللاعب نفسه
@@ -524,8 +528,8 @@
         case 'jump': case 'dash': A.play('jump'); break; case 'meteor': A.play('zap'); break; case 'land': A.play('land'); break; case 'thud': A.play('thud'); break;
         case 'ko': banner(e.time ? 'انتهى الوقت' : 'KO!', true); A.play('ko'); if (!e.time) say(m, e.slot, 'die'); if (e.time) A.play('time'); break;
         case 'draw': banner('تعادل!', true); A.play('tie'); break;
-        case 'roundwin': { const id = m.f[e.slot].id; banner(`${nm(id)}<small>${e.perfect ? 'فوز مثالي!' : 'يفوز بالجولة'}</small>`, true); A.play('win'); if (e.perfect) A.play('flawless'); break; }
-        case 'matchend': S.matchEndTimer = 1.2; break;
+        case 'roundwin': { const id = m.f[e.slot].id; banner(`${nm(id)}<small>${e.perfect ? 'فوز مثالي!' : 'يفوز بالجولة'}</small>`, 'top'); A.play('win'); if (e.perfect) A.play('flawless'); if (WIN_SFX[id]) A.play(WIN_SFX[id]); break; }
+        case 'matchend': S.matchEndTimer = isLoss(m) ? 1.4 : 2.2; break;   // وقت تبين حركة النصر
       }
     }
   }
@@ -559,18 +563,17 @@
   /* ---------- نهاية المباراة ---------- */
   function showResult() {
     const m = S.match; if (!m) return; S.resultShown = true; const w = m.matchWinner, id = m.slots[w].id;
+    if (isLoss(m)) { showLose(m); return; }
     if (m.car) { showCarResult(m); return; }
     if (S.mode === 'story' && w === 0) { endMatch(); $('#superBanner').className = ''; STORY.won(); return; }
     A.music('result');
-    const win = w === 0 || m.slots[1].human; const names = nm(id);
-    A.play(S.mode === 'vs2p' ? 'winner' : w === 0 ? 'you_win' : 'you_lose');
-    $('#resTag').textContent = S.mode === 'vs2p' ? (w === 0 ? 'اللاعب 1 يفوز' : 'اللاعب 2 يفوز') : (w === 0 ? 'فوز!' : 'خسرت هذي الجولة');
+    const names = nm(id);
+    A.play(S.mode === 'vs2p' ? 'winner' : 'you_win');
+    $('#resTag').textContent = S.mode === 'vs2p' ? (w === 0 ? 'اللاعب 1 يفوز' : 'اللاعب 2 يفوز') : 'فوز!';
     $('#resName').textContent = names; $('#resName').style.color = COL[id]; $('#resSub').textContent = `الجولات ${m.score[0]} - ${m.score[1]}`;
     const menu = $('#resMenu'); menu.innerHTML = ''; const add = (t, act) => { const b = document.createElement('button'); b.className = 'sm'; b.style.fontSize = '2.3cqw'; b.textContent = t; b.dataset.act = act; menu.appendChild(b); };
-    if (S.mode === 'story') { $('#resTag').textContent = 'خسرت المعركة'; $('#resSub').textContent = 'القصة ما تخلص هني.. جرّب مرة ثانية!'; add('إعادة المحاولة', 'storyRetry'); add('القائمة الرئيسية', 'menu'); }
-    else if (S.mode === 'league') {
+    if (S.mode === 'league') {
       const L = S.league, total = L.order.length;
-      if (w === 0) {
         S.towerFrom = towerIndex(L); const pts = 1000 + Math.round(m.f[0].hp) * 10; L.score += pts; L.i++; saveLeague();
         if (L.i >= total) {
           const best = Math.max(L.score, +localStorage.getItem('majlis.leagueBest') || 0); localStorage.setItem('majlis.leagueBest', best);
@@ -578,14 +581,12 @@
         } else {
           $('#resSub').textContent = `فزت ${L.i} من ${total} • ${L.score} نقطة • الجاي: ${bonusDue(L) ? 'تكسير ' + E.carDef(L.car).name + ' 🚗' : nm(L.order[L.i])}`; add('التالي ◀', 'next'); add('القائمة الرئيسية', 'menu');
         }
-      } else { $('#resSub').textContent = `تقدمك محفوظ: ${L.i} من ${total} • ${L.score} نقطة`; add('إعادة المحاولة', 'again'); add('القائمة الرئيسية', 'menu'); }
     }
     else if (S.mode === 'arcade') {
-      if (w === 0) { S.arcade.won++; if (S.arcade.idx >= S.arcade.opp.length - 1) { $('#resTag').textContent = '🏆 بطل المجلس!'; $('#resSub').textContent = `هزمت كل المقاتلين — ${nm(IDS[S.sel.p1])} هو الأقوى!`; add('أركيد من جديد', 'arcadeAgain'); add('القائمة الرئيسية', 'menu'); }
-        else { $('#resSub').textContent = `الخصم التالي: ${nm(S.arcade.opp[S.arcade.idx + 1])}`; add('التالي ◀', 'next'); add('القائمة الرئيسية', 'menu'); } }
-      else { $('#resSub').textContent = 'جرّب مرة ثانية!'; add('إعادة المحاولة', 'again'); add('القائمة الرئيسية', 'menu'); }
+      S.arcade.won++; if (S.arcade.idx >= S.arcade.opp.length - 1) { $('#resTag').textContent = '🏆 بطل المجلس!'; $('#resSub').textContent = `هزمت كل المقاتلين — ${nm(IDS[S.sel.p1])} هو الأقوى!`; add('أركيد من جديد', 'arcadeAgain'); add('القائمة الرئيسية', 'menu'); }
+      else { $('#resSub').textContent = `الخصم التالي: ${nm(S.arcade.opp[S.arcade.idx + 1])}`; add('التالي ◀', 'next'); add('القائمة الرئيسية', 'menu'); }
     } else { add('إعادة المباراة', 'again'); add('اختيار المقاتلين', 'select'); add('القائمة الرئيسية', 'menu'); }
-    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; show('s-result'); R.addPreview($('#s-result canvas'), id); I.setTwoPlayers(false); updateTouch();
+    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; show('s-result'); R.addPreview($('#s-result canvas'), id, 'win'); I.setTwoPlayers(false); updateTouch();
   }
   function showCarResult(m) {
     const c = m.car, hero = m.slots[0].id, L = S.mode === 'league' ? S.league : null;
@@ -597,24 +598,77 @@
     $('#resSub').textContent = `${c.hits} ضربة • +${pts} نقطة` + (L ? ` • المجموع ${L.score}` : '');
     const menu = $('#resMenu'); menu.innerHTML = ''; const add = (t, act) => { const b = document.createElement('button'); b.className = 'sm'; b.style.fontSize = '2.3cqw'; b.textContent = t; b.dataset.act = act; menu.appendChild(b); };
     if (L) add('كمّل الدوري ◀', 'next'); else add('مرة ثانية', 'again'); add('القائمة الرئيسية', 'menu');
-    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; $('#hits2').classList.remove('on'); show('s-result'); R.addPreview($('#s-result canvas'), hero); updateTouch();
+    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; $('#hits2').classList.remove('on'); show('s-result'); R.addPreview($('#s-result canvas'), hero, c.broken ? 'win' : 'lose'); updateTouch();
   }
   function showSmashResult(m) {
-    const c = m.car, total = CARS.order.length, level = S.smash.level, heroes = S.smash.heroes, done = c.broken ? level + 1 : level;
+    const c = m.car, total = CARS.order.length, level = S.smash.level, heroes = S.smash.heroes, done = level + 1;
     if (done > smashBest()) localStorage.setItem('majlis.smashBest', done);
-    A.music('result'); A.play(c.broken ? (heroes.length > 1 ? 'winner' : 'you_win') : 'you_lose');
-    const champ = c.broken && done >= total;
-    $('#resTag').textContent = champ ? '🏆 بطل التكسير!' : c.broken ? 'فزت!' : 'خسرت!';
-    $('#resName').textContent = champ ? 'كسّرت كل السيارات!' : c.broken ? 'كسّرت السيارة!' : 'السيارة غلبتك'; $('#resName').style.color = c.broken ? '#ffd25a' : '#ff8a8a';
-    $('#resSub').textContent = c.broken ? `${c.hits} ضربة • ${done} من ${total}` + (champ ? '' : ` • الجاية: ${E.carDef(CARS.order[done]).name}`) : `وصلت للسيارة ${level + 1} من ${total} (${m.cd.name})`;
+    A.music('result'); A.play(heroes.length > 1 ? 'winner' : 'you_win');
+    const champ = done >= total;
+    $('#resTag').textContent = champ ? '🏆 بطل التكسير!' : 'فزت!';
+    $('#resName').textContent = champ ? 'كسّرت كل السيارات!' : 'كسّرت السيارة!'; $('#resName').style.color = '#ffd25a';
+    $('#resSub').textContent = `${c.hits} ضربة • ${done} من ${total}` + (champ ? '' : ` • الجاية: ${E.carDef(CARS.order[done]).name}`);
     const menu = $('#resMenu'); menu.innerHTML = ''; const add = (t, act) => { const b = document.createElement('button'); b.className = 'sm'; b.style.fontSize = '2.3cqw'; b.textContent = t; b.dataset.act = act; menu.appendChild(b); };
-    if (c.broken && !champ) { S.smash.level++; S.towerFrom = level; add('التالي ◀', 'next'); } else add('من أول سيارة', 'smashAgain');
+    if (!champ) { S.smash.level++; S.towerFrom = level; add('التالي ◀', 'next'); } else add('من أول سيارة', 'smashAgain');
     add('القائمة الرئيسية', 'menu');
-    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; $('#hits2').classList.remove('on'); show('s-result'); R.addPreview($('#s-result canvas'), heroes[0]); I.setTwoPlayers(false); updateTouch();
+    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; $('#hits2').classList.remove('on'); show('s-result'); R.addPreview($('#s-result canvas'), heroes[0], 'win'); I.setTwoPlayers(false); updateTouch();
   }
+
+  /* ---------- «خسرت»: عد تنازلي، إعادة أو انسحاب ---------- */
+  const isLoss = m => !m.training && (m.car ? isSmash() && !m.car.broken : m.matchWinner === 1 && !m.slots[1].human);
+  const loseCv = $('#loseCv'), loseG = loseCv.getContext('2d');
+  function showLose(m) {
+    const heroes = m.car ? m.players().map(f => f.id) : [m.slots[0].id];
+    let sub = '';
+    if (isSmash()) { const lv = S.smash.level; if (lv > smashBest()) localStorage.setItem('majlis.smashBest', lv); sub = `وصلت للسيارة ${lv + 1} من ${CARS.order.length} (${m.cd.name})`; }
+    else if (S.mode === 'league') sub = `تقدمك بالدوري محفوظ: ${S.league.i} من ${S.league.order.length}`;
+    else if (S.mode === 'arcade') sub = `الخصم: ${nm(m.slots[1].id)}`;
+    else if (S.mode === 'story') sub = 'القصة ما تخلص هني..';
+    S.lose = { heroes, t: 0, at: 0, n: 10, next: 1.7, phase: 'count' };
+    A.music(null); A.play('you_lose');
+    $('#hud').hidden = true; $('#banner').className = ''; $('#banner').style.opacity = 0; $('#superBanner').className = ''; $('#hits2').classList.remove('on');
+    $('#s-lose').className = 'screen'; $('#loseSub').textContent = sub; $('#loseNum').textContent = '10'; $('#loseNum').className = '';
+    show('s-lose'); I.setTwoPlayers(false); I.clear(); updateTouch(); focusIdx = 1; applyFocus();   // التحديد على «إعادة المباراة»
+    loseDraw();
+  }
+  function loseTick(dt) {
+    const L = S.lose; if (!L) return; L.t += dt; L.at += dt;
+    if (L.phase === 'count' && L.t >= L.next) {
+      if (L.n === 0) giveUp();
+      else { const el = $('#loseNum'); el.textContent = L.n; el.className = ''; void el.offsetWidth; el.className = 'pop'; A.play('cd' + L.n); L.n--; L.next += 1; }
+    } else if (L.phase === 'retry') {
+      if (!L.said && L.at > 1.35) { L.said = true; A.play('ready'); }
+      if (L.at > 2.5) { const story = S.mode === 'story'; S.lose = null; if (story) STORY.retry(); else startMatch(); return; }
+    } else if (L.phase === 'over' && L.at > 3.8) { S.lose = null; toMenu(); return; }
+    loseDraw();
+  }
+  function loseDraw() {
+    const L = S.lose, RS = window.MajlisResults, g = loseG, W = loseCv.width; g.clearRect(0, 0, W, loseCv.height);
+    L.heroes.forEach((id, k) => {
+      const two = L.heroes.length > 1, x = two ? W * (k ? 0.72 : 0.28) : W / 2, gy = loseCv.height - 24, s = 1.55 * (D.chars[id].size > 1.2 ? 1.15 : D.chars[id].size || 1);
+      g.save(); g.globalAlpha = 0.4; g.fillStyle = '#000'; g.beginPath(); g.ellipse(x, gy + 3, 105, 16, 0, 0, 7); g.fill(); g.restore();
+      if (L.phase !== 'retry') { RS.draw(g, id, 'lose', L.t, x, gy, s); return; }
+      const t = L.at, A2 = D.chars[id].anims;
+      if (t < 0.35) RS.draw(g, id, 'lose', 0, x + (Math.random() - 0.5) * 14 * (0.35 - t) / 0.35, gy, s, { frame: 5 });
+      else if (t < 1.25) RS.draw(g, id, 'lose', 0, x, gy, s, { frame: Math.min(3, Math.floor((t - 0.35) / 0.22)) });   // يقوم
+      else if (t < 1.75) R.drawCell(g, id, A2.idle.frames[0], x, gy, s, 1, 0, 1 - 0.12 * Math.max(0, 1 - (t - 1.25) / 0.22));
+      else R.drawCell(g, id, A2.guard.frames[Math.min(3, Math.floor((t - 1.75) / 0.09))], x, gy, s, 1);   // وضعية القتال
+    });
+  }
+  function retryFight() {
+    const L = S.lose; if (S.screen !== 'lose' || !L || L.phase !== 'count' || L.t < 0.9) return;   // عشان ضغطات القتال ما تختار من نفسها
+    L.phase = 'retry'; L.at = 0; $('#s-lose').classList.add('retry'); A.play('gong'); refreshFocus();
+  }
+  function giveUp() {
+    const L = S.lose; if (!L || L.phase !== 'count') return;
+    L.phase = 'over'; L.at = 0; $('#s-lose').classList.add('over'); A.play('game_over'); refreshFocus();
+  }
+  $('#loseRetry').addEventListener('click', () => { A.unlock(); retryFight(); });
+  $('#loseQuit').addEventListener('click', () => { A.unlock(); const L = S.lose; if (L && L.t >= 0.9) giveUp(); });
+
   $('#resMenu').addEventListener('click', e => {
     const b = e.target.closest('button[data-act]'); if (!b) return; A.unlock(); A.play('select'); const a = b.dataset.act;
-    if (a === 'storyRetry') STORY.retry(); else if (a === 'again') startMatch(); else if (a === 'next') { if (S.mode === 'league' || isSmash()) showTower({ from: S.towerFrom }); else { if (S.mode === 'arcade') S.arcade.idx++; startMatch(); } } else if (a === 'smashAgain') { S.smash.level = 0; showTower({ intro: true }); } else if (a === 'leagueAgain') { endMatch(); openSelect('league'); } else if (a === 'arcadeAgain') startArcade();
+    if (a === 'again') startMatch(); else if (a === 'next') { if (S.mode === 'league' || isSmash()) showTower({ from: S.towerFrom }); else { if (S.mode === 'arcade') S.arcade.idx++; startMatch(); } } else if (a === 'smashAgain') { S.smash.level = 0; showTower({ intro: true }); } else if (a === 'leagueAgain') { endMatch(); openSelect('league'); } else if (a === 'arcadeAgain') startArcade();
     else if (a === 'select') { endMatch(); S.sel.phase = 'p1'; show('s-select'); setupSelect(); } else toMenu();
   });
 
@@ -736,12 +790,13 @@
       updateHud(m);
       if (S.matchEndTimer > 0) { S.matchEndTimer -= dt; if (S.matchEndTimer <= 0 && !S.resultShown) showResult(); }
     } else acc = 0;
+    if (S.screen === 'lose') loseTick(dt);
 
     // رسم
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;   // كل لقطة تبدأ نظيفة
     if (S.screen === 'story') STORY.tick(ctx, dt);
     else if (m && (S.screen === 'fight' || S.screen === 'pause')) { if (stepped || S.paused) R.drawMatch(ctx, m, S.vfx); }   // شاشات 120 ما نعيد رسم نفس اللقطة
-    else if (m && (S.screen === 'vs' || S.screen === 'result')) { R.drawStage(ctx, m.stage, m.camera); ctx.fillStyle = '#04060fb0'; ctx.fillRect(0, 0, 1280, 720); }
+    else if (m && (S.screen === 'vs' || S.screen === 'result' || S.screen === 'lose')) { R.drawStage(ctx, m.stage, m.camera); ctx.fillStyle = '#04060fb0'; ctx.fillRect(0, 0, 1280, 720); }
     else if (S.screen === 'title') {
       if (!S.introDone && S.step === 'press') INTRO.waiting(ctx, now / 1000);
       else if (!S.introDone && S.step === 'intro') { const t = (now - S.introT0) / 1000; INTRO.frame(ctx, t); if (t >= INTRO.LEN) endIntro(); }
