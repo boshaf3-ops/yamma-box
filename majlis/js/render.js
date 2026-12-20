@@ -524,7 +524,7 @@
       ctx.restore();
     }
     if (m.car) {   // المشهد (بدون الخلفية) يصغر حوالين خط الأرض
-      const z = window.MajlisBonus.ZOOM; ctx.save(); ctx.translate(640 * (1 - z), floorY * (1 - z)); ctx.scale(z, z);
+      const z = window.MajlisBonus.zoom(); ctx.save(); ctx.translate(640 * (1 - z), floorY * (1 - z)); ctx.scale(z, z);
       safe((c2) => window.MajlisBonus.draw(c2, m, cam), ctx);
     }
     const shown = m.car ? [m.f[0]] : m.f;   // بجولة السيارة الهدف مخفي

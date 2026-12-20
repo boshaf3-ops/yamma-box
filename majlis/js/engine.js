@@ -10,13 +10,14 @@ const EDGES = ['pcross', 'pcircle', 'psquare', 'ptriangle', 'pcombo', 'pup', 'pl
 
 /* ---------- جولة تكسير السيارة ---------- */
 // السيارة بنص الساحة، واللاعب يضربها من اليمين واليسار، ويقدر يقفز فوقها ويمشي عليها.
+// zoom: المشهد يصغر بهالجولة (السيارة أطول من اللاعبين). edge: حدود مشي اللاعب فيها.
 // scale: تكبير رسمة السيارة (إطارها 384×256). anchor: نقطة التثبيت (نص الإطار، وسطر العجلات). drop: نزول العجلات تحت خط الأرض.
 // stages: نسبة الضرر اللي يطلع عندها كل رسم (من 1 إلى 13)، و100% = الانفجار (14) وبعده الهيكل المحروق (15).
 // sideNeed: لازم تنضرب كل جهة بهالنسبة بالأول، بعدين أي مكان يحسب.
 // profile: أعلى السيارة (مكان بالإطار، ارتفاعه) عشان اللاعب يوقف عليها.
-const CAR = { hp: 1800, center: 832, scale: 1.5, anchorX: 192, anchorY: 239, drop: 26, margin: 46, time: 120, special: 1.25, sideNeed: 0.15,
+const CAR = { hp: 1800, center: 832, scale: 2.5, anchorX: 192, anchorY: 239, drop: 36, margin: 46, zoom: 0.75, edge: [20, 1644], time: 180, special: 1.25, sideNeed: 0.15,
   stages: [0.07, 0.14, 0.21, 0.28, 0.35, 0.42, 0.49, 0.56, 0.63, 0.70, 0.77, 0.84, 0.91],
-  jumpVy: 1350, topJumpVy: 800, airSpeed: 420,
+  jumpVy: 1750, topJumpVy: 800, airSpeed: 500,
   profile: [[20, 139], [30, 119], [60, 108], [90, 102], [120, 84], [150, 60], [170, 48], [190, 44], [300, 44], [330, 53], [350, 85], [362, 100]],
   flat: [[20, 146], [60, 117], [100, 104], [140, 84], [170, 74], [300, 72], [340, 92], [362, 106]] };   // بعد ما يطيح السقف
 CAR.left = CAR.center + (CAR.profile[0][0] - CAR.anchorX) * CAR.scale;
@@ -153,7 +154,7 @@ class Match {
     this.startRound();
   }
   emit(type, o) { this.events.push(Object.assign({ type }, o || {})); }
-  get left() { return this.stage.left; } get right() { return this.stage.right; }
+  get left() { return this.car ? CAR.edge[0] : this.stage.left; } get right() { return this.car ? CAR.edge[1] : this.stage.right; }
 
   startRound() {
     this.round++; const sp = this.stage.spawn;

@@ -407,7 +407,7 @@
     const floor = m.stage.floorY, sc = R.scale;
     for (const e of m.events) {
       switch (e.type) {
-        case 'round': { if (m.car) { A.music(track(2)); banner('جولة إضافية<small>كسّر السيارة من الصوبين خلال دقيقتين!</small>', true); break; } const last = m.winsNeeded > 1 && m.score[0] === m.winsNeeded - 1 && m.score[1] === m.winsNeeded - 1; A.music((S.mode === 'story' && S.story && S.story.music) || track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : m.winsNeeded === 1 && m.round === 1 ? 'استعد' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
+        case 'round': { if (m.car) { A.music(track(2)); banner('جولة إضافية<small>كسّر السيارة من الصوبين خلال ثلاث دقايق!</small>', true); break; } const last = m.winsNeeded > 1 && m.score[0] === m.winsNeeded - 1 && m.score[1] === m.winsNeeded - 1; A.music((S.mode === 'story' && S.story && S.story.music) || track(last ? 3 : Math.min(3, m.round))); if (m.training) break; banner(last ? 'الجولة الحاسمة' : m.winsNeeded === 1 && m.round === 1 ? 'استعد' : `الجولة ${m.round}`, true); A.play(last ? 'final_round' : 'round' + Math.min(5, m.round)); break; }
         case 'ready': if (!m.training) { banner('استعد!', true); A.play('ready'); } break;
         case 'fight': banner('قتال!'); A.play('fight'); break;
         case 'swing': { const kit = KIT[m.f[e.slot].id] || {}; if (e.name === 'light' && kit.swing) A.play(kit.swing); else if (e.name !== 'combo') A.play('swing'); else if (!kit.fire && !kit.silent) A.play('beam'); if (e.name !== 'combo' && e.name !== 'super') say(m, e.slot, 'atk'); break; }

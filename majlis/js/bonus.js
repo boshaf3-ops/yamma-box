@@ -2,10 +2,9 @@
    حساب الضرر ومكان السيارة والوقوف عليها في engine.js (CAR). */
 (function () {
   const FW = 384, FH = 256;                 // مقاس إطار الرسمة
-  const ZOOM = 0.86;                        // المشهد يصغر شوي بهالجولة عشان تبين السيارة واللي فوقها
   const BOOM_FRAME = 0.35;                  // رسمة الانفجار تطلع مرة وحدة هالمدة وبعدها الهيكل المحروق
   const img = {};
-  let bits = [], puffs = [], t = 0, boomT = -1, jolt = 0, warn = 0, warnSide = 0;
+  let bits = [], puffs = [], t = 0, boomT = -1, jolt = 0, warn = 0, warnSide = 0, zoom = 0;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function load() {
@@ -13,7 +12,7 @@
     return Object.entries({ car: 'img/bonus/car36.webp', ring: 'img/fx/khu_fx2.webp' })
       .map(([k, src]) => new Promise(res => { let n = 0; const i = new Image(); i.onload = () => res(); i.onerror = () => { if (++n < 4) setTimeout(() => { i.src = src + V + '&n=' + n; }, 600 * n); else res(); }; i.src = src + V; img[k] = i; }));
   }
-  function reset() { bits = []; puffs = []; t = 0; boomT = -1; jolt = 0; warn = 0; }
+  function reset() { bits = []; puffs = []; t = 0; boomT = -1; jolt = 0; warn = 0; zoom = 0; }
 
   const C = () => window.MajlisEngine.CAR;
   const wheels = m => m.stage.floorY + C().drop;                          // سطر العجلات على الأرض
@@ -67,6 +66,9 @@
 
   function update(dt, m) {
     t += dt; if (boomT >= 0) boomT += dt;
+    // المقاتل الضخم إذا وقف فوق السيارة: الكاميرا تبعد شوي عشان ما ينقص راسه
+    const f = m.f[0], size = window.MAJLIS_DATA.chars[f.id].size || 1, want = Math.min(C().zoom, Math.max(0.55, 590 / (f.base + 305 * size)));
+    zoom = zoom ? zoom + (want - zoom) * Math.min(1, dt * 4) : want;
     jolt = Math.max(0, jolt - dt); warn = Math.max(0, warn - dt);
     for (const b of bits) {
       b.life -= dt;
@@ -124,14 +126,14 @@
     if (!m.car.open && !m.car.broken && m.phase !== 'bonusover') sides(ctx, m, cam);
   }
   function explosion(ctx, m, cam) {
-    const p = boomT / 0.9, x = m.car.x - cam, y = wheels(m) - 130;
+    const p = boomT / 0.9, x = m.car.x - cam, y = wheels(m) - 260, big = C().scale / 1.5;
     ctx.save();
     const im = img.ring;
-    if (im && im.naturalWidth) { const w = im.naturalWidth / 4, h = im.naturalHeight, i = p < 0.25 ? 1 : p < 0.65 ? 2 : 3, sc = 1.1 + p * 1.5; ctx.globalAlpha = 1 - p; ctx.drawImage(im, i * w, 0, w, h, x - w * sc / 2, y + 90 - h * sc / 2, w * sc, h * sc); }
+    if (im && im.naturalWidth) { const w = im.naturalWidth / 4, h = im.naturalHeight, i = p < 0.25 ? 1 : p < 0.65 ? 2 : 3, sc = (1.1 + p * 1.5) * big; ctx.globalAlpha = 1 - p; ctx.drawImage(im, i * w, 0, w, h, x - w * sc / 2, y + 90 - h * sc / 2, w * sc, h * sc); }
     if (p < 0.4) {
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85 * (1 - p / 0.4);
-      const g = ctx.createRadialGradient(x, y, 20, x, y, 560); g.addColorStop(0, '#fff8d8'); g.addColorStop(0.35, '#ffa436'); g.addColorStop(1, '#ff4a0000');
-      ctx.fillStyle = g; ctx.fillRect(x - 560, y - 560, 1120, 1120);
+      const g = ctx.createRadialGradient(x, y, 20, x, y, 900); g.addColorStop(0, '#fff8d8'); g.addColorStop(0.35, '#ffa436'); g.addColorStop(1, '#ff4a0000');
+      ctx.fillStyle = g; ctx.fillRect(x - 900, y - 900, 1800, 1800);
     }
     ctx.restore();
   }
@@ -149,7 +151,7 @@
     }
     const lack = c.side[0] >= c.need ? 1 : c.side[1] >= c.need ? 0 : -1;
     if (lack >= 0) {
-      const x = (lack ? K.right + 70 : K.left - 70) - cam, y = m.stage.floorY - 390 + Math.sin(t * 9) * 12;
+      const x = (lack ? K.right + 70 : K.left - 70) - cam, y = m.stage.floorY - 440 + Math.sin(t * 9) * 12;
       ctx.fillStyle = '#ffd25a'; ctx.strokeStyle = '#090b16'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(x - 18, y - 36); ctx.lineTo(x + 18, y - 36); ctx.lineTo(x + 18, y - 8); ctx.lineTo(x + 34, y - 8); ctx.lineTo(x, y + 30); ctx.lineTo(x - 34, y - 8); ctx.lineTo(x - 18, y - 8); ctx.closePath(); ctx.stroke(); ctx.fill();
       if (warn > 0 && warnSide === lack) { ctx.font = '900 34px Cairo, system-ui'; ctx.lineWidth = 8; ctx.fillStyle = '#ffd25a'; ctx.strokeText('اكسر هالصوب!', x, y - 56); ctx.fillText('اكسر هالصوب!', x, y - 56); }
@@ -157,5 +159,5 @@
     ctx.restore();
   }
 
-  window.MajlisBonus = { load, reset, onEvent, update, draw, drawTop, frameOf, ZOOM };
+  window.MajlisBonus = { load, reset, onEvent, update, draw, drawTop, frameOf, zoom: () => zoom || C().zoom };
 })();
