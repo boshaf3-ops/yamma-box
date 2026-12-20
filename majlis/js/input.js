@@ -32,11 +32,12 @@
      وفيه هامش بين التشغيل والإطفاء عشان ما يتذبذب. */
   function dirsOf(x, y, was, on = 0.3, off = 0.22) {
     const m = Math.hypot(x, y), any = was.left || was.right || was.up || was.down;
-    if (m < (any ? off : on)) return { left: false, right: false, up: false, down: false };
-    const ux = x / m, uy = y / m;
+    if (m < (any ? off : on)) return { left: false, right: false, up: false, down: false, lean: 0 };
+    const ux = x / m, uy = y / m, up = m > (was.up ? 0.35 : 0.45) && uy < -(was.up ? 0.5 : 0.62);
     return {
       left: ux < -(was.left ? 0.3 : 0.38), right: ux > (was.right ? 0.3 : 0.38),
-      up: m > (was.up ? 0.35 : 0.45) && uy < -(was.up ? 0.5 : 0.62), down: uy > (was.down ? 0.4 : 0.5)
+      up, down: uy > (was.down ? 0.4 : 0.5),
+      lean: up && Math.abs(ux) > 0.22 ? Math.sign(ux) : 0   // مرفوعة وميّالة شوي: النطة تروح صوب الميلان
     };
   }
 
@@ -120,7 +121,7 @@
   function padState(i) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads[i]; if (!p || !p.connected) return null;
     const b = n => !!(p.buttons[n] && p.buttons[n].pressed), d = padDirs[i] = dirsOf(p.axes[0] || 0, p.axes[1] || 0, padDirs[i] || {}, 0.42, 0.34);   // يد قديمة عصاها مرتخية ما تمشّي اللاعب لوحده
-    return { left: d.left || b(14), right: d.right || b(15), up: d.up || b(12), down: d.down || b(13), cross: b(0), circle: b(1), square: b(2), triangle: b(3), start: b(9), analog: (d.left && !b(14)) || (d.right && !b(15)), ax: p.axes[0] || 0, ay: p.axes[1] || 0 };
+    return { lean: b(14) || b(15) ? 0 : d.lean, left: d.left || b(14), right: d.right || b(15), up: d.up || b(12), down: d.down || b(13), cross: b(0), circle: b(1), square: b(2), triangle: b(3), start: b(9), analog: (d.left && !b(14)) || (d.right && !b(15)), ax: p.axes[0] || 0, ay: p.axes[1] || 0 };
   }
   function connectedPads() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; const r = []; for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) r.push(i); return r; }
 
@@ -128,10 +129,10 @@
     const h = {};
     for (const b of BTN) h[b] = false;
     for (const code of keysDown) { const b = keyBtn(code, slot); if (b) h[b] = true; }
-    if (slot === 0) { for (const b of BTN) if (touch[b]) h[b] = true; if (stick.id !== null) h.analog = true; }
+    if (slot === 0) { for (const b of BTN) if (touch[b]) h[b] = true; if (stick.id !== null) { h.analog = true; h.lean = stick.d.lean || 0; } }
     const pads = connectedPads();
     let pi = -1; if (twoPlayers) pi = pads[slot] !== undefined ? pads[slot] : -1; else if (slot === 0) pi = pads.length ? pads[0] : -1;
-    if (pi >= 0) { const s = padState(pi); if (s) { for (const b of BTN) if (s[b]) h[b] = true; if (s.analog) h.analog = true; } }
+    if (pi >= 0) { const s = padState(pi); if (s) { for (const b of BTN) if (s[b]) h[b] = true; if (s.analog) h.analog = true; if (s.lean) h.lean = s.lean; } }
     return h;
   }
 
@@ -142,7 +143,7 @@
     o.pcross = +(e.cross || (h.cross && !p.cross)); o.pcircle = +(e.circle || (h.circle && !p.circle)); o.psquare = +(e.square || (h.square && !p.square));
     o.ptriangle = +(e.triangle || (h.triangle && !p.triangle)); o.pup = +(e.up || (h.up && !p.up)); o.pcombo = 0;
     o.pleft = +(e.left || (h.left && !p.left)); o.pright = +(e.right || (h.right && !p.right));
-    o.analog = +!!h.analog;
+    o.analog = +!!h.analog; o.lean = h.lean || 0;
     prev[slot] = h; edge[slot] = {};
     return o;
   }

@@ -114,7 +114,9 @@ const MUZZLE = { solar: [60, -118], flash: [55, -150], gamer: [55, -110], ember:
   pixl: [65, -135], alba: [70, -150], ai: [75, -120], rose: [65, -100], feast: [30, -205], ammar: [70, -110], boku: [30, -180], osama: [90, -112],
   bushafi: [100, -170], aftan: [85, -140], tokhm: [135, -150], khu: [70, -80] };
 
-const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0, analog: 0 };
+const IN0 = { left: 0, right: 0, up: 0, down: 0, cross: 0, circle: 0, square: 0, triangle: 0, pcross: 0, pcircle: 0, psquare: 0, ptriangle: 0, pup: 0, pcombo: 0, pleft: 0, pright: 0, run: 0, analog: 0, lean: 0 };
+// صوب النطة: ميلان العصا وهي مرفوعة (حتى لو خفيف)، وإلا السهم
+const jumpDir = inp => inp.lean || (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
 
 class Fighter {
   constructor(slot, charId, x, face, human) {
@@ -216,9 +218,12 @@ class Match {
   /* منطق الأزرار: ✕ و ○ رفسة (مع تحت = رفسة أرضية) | □ بوكس (مع تحت = بوكس قوي) | △ سوبر | □ بعدها ✕ كومبو | النط لفوق */
   handlePress(f, inp) {
     if (this.freeze > 0) return;
+    // الكومبو والسوبر إذا انطلقوا يكملون للآخر: أي زر ينضغط وقتها ما يحسب (بس ضربة الخصم توقفهم)
+    const a = f.state === 'attack' && f.action;
+    if (a && (a.name === 'combo' || a.name === 'super')) { f.pending = null; return; }
     if (inp.pcombo) { this.begin(f, 'combo', true); return; }
     if (inp.ptriangle) { this.begin(f, 'super', true); return; }
-    if (inp.pup) { const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
+    if (inp.pup) { const dir = jumpDir(inp); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
     const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
     if (inp.psquare) f.pending = this.now;
     if (inp.pcross && f.pending != null) {
@@ -463,6 +468,7 @@ class Match {
           } else { f.tapDir = d; f.tapT = this.now; }
         }
         if (this.freeze <= 0) this.handlePress(f, inp);
+        if (this.freeze <= 0 && inp.up && !inp.down && f.state !== 'attack' && f.state !== 'jump') this.jump(f, jumpDir(inp));
         if (f.state === 'attack' || f.state === 'jump') break;
         const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
         if (inp.run && f.state !== 'run' && dx === f.face) { f.state = 'run'; f.animT = 0; }
@@ -531,7 +537,7 @@ class Match {
       case 'hit': case 'blockstun': {
         f.stun -= dt; if (f.state === 'blockstun') f.guardT += dt; this.applyVx(f, dt, 10);
         if (f.state === 'blockstun' && inp.down) f.guard = true;
-        if (f.human && f.state === 'hit') { const b = inp.pup ? 'jump' : inp.pcircle || inp.pcross ? (inp.down ? 'low' : 'kick') : inp.psquare ? (inp.down ? 'heavy' : 'light') : null; if (b) f.buffer = { name: b, t: 0.25, dir: (inp.right ? 1 : 0) - (inp.left ? 1 : 0) }; }
+        if (f.human && f.state === 'hit') { const b = inp.pup ? 'jump' : inp.pcircle || inp.pcross ? (inp.down ? 'low' : 'kick') : inp.psquare ? (inp.down ? 'heavy' : 'light') : null; if (b) f.buffer = { name: b, t: 0.25, dir: jumpDir(inp) }; }
         if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; if (f.buffer) { const b = f.buffer; f.buffer = null; if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name); } }
         break;
       }
