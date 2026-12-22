@@ -187,6 +187,7 @@ const CATS = ['الكل', 'مغامرات', 'ذكاء', 'فريقين', 'تحد�
 const stars = [[60,40],[150,90],[260,30],[420,70],[540,35],[600,120],[90,150],[340,110]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#fff" opacity=".7"/>`).join('');
 const scene = (from, to, body) => `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${from.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g${from.slice(1)})"/>${stars}${body}</svg>`;
 const GAMES = [
+  { name: 'فاميلي كارت', tags: ['تحديات', 'فريقين'], image: 'kart-card.jpg', path: 'family-kart/' },
   { name: 'مغامرة شافع وخالد', tags: ['مغامرات', 'تحديات'], image: 'card0.jpg', path: 'mama-box/' },
   { name: 'المجلس فايتر', tags: ['فريقين', 'تحديات'], image: 'majlis-card.jpg', path: 'majlis/' },
   { name: 'لعبة المغامرة', card: 'card1.jpg', tags: ['مغامرات', 'تحديات'], art: scene('#1b1546', '#0f5a53', '<circle cx="480" cy="100" r="48" fill="#ffe9a8"/><path d="M0 360L170 150l120 150 100-190 250 250z" fill="#2b2a6b"/><path d="M390 110l38 46-24-8-16 16-14-17-22 9z" fill="#fff"/><path d="M0 360V290q180-70 340 0t300-30v100z" fill="#123b3a"/><path d="M390 110V66l44 12-44 14" fill="#3fe39a" stroke="#3fe39a" stroke-width="4"/>') },

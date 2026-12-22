@@ -1,0 +1,35 @@
+/* التحكم: لوحة مفاتيح (لاعب أو اثنين)، يد تحكم، ولمس بأنالوج حر */
+import { clamp } from './geo.js';
+import { S } from './save.js';
+const down = new Set(), edge = new Set(); export const touchDev = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches;
+const K1 = { l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], u: ['ArrowUp', 'KeyW'], b: ['ArrowDown', 'KeyS'], d: ['Space', 'ShiftLeft', 'ShiftRight'], i: ['KeyX', 'KeyE', 'Enter', 'ControlLeft', 'ControlRight'], k: ['KeyC'] }, P1 = { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], b: ['KeyS'], d: ['ShiftLeft', 'Space'], i: ['KeyE', 'KeyQ'], k: ['KeyC'] }, P2 = { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], b: ['ArrowDown'], d: ['ShiftRight', 'Slash', 'KeyM'], i: ['Enter', 'Period', 'KeyN'], k: ['Comma'] };
+addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (/^(Arrow|Space|Slash|Enter)/.test(e.code)) e.preventDefault(); if (!e.repeat) { down.add(e.code); edge.add(e.code); } if (nav) navKey(e.code, e.repeat); }); addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
+let nav = null; export const setNav = f => { nav = f; }; const NK = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', Space: 'ok', Escape: 'esc', Backspace: 'esc', KeyP: 'pause' }; function navKey(c, rep) { const n = NK[c]; if (n && !(rep && n.length < 4 && n !== 'up')) nav(n); }
+const any = l => l.some(c => down.has(c));
+/* اللمس: كل لاعب له منطقته (نص الشاشة أو كلها)، والأصابع كلها تشتغل مع بعض */
+export const newT = () => ({ st: 0, dr: false, it: false, br: false, back: false }); const AREAS = [];
+export function addTouch(root, T, s = 1) {
+  const zone = root.querySelector('.tz'), stick = root.querySelector('.stick'), knob = stick.querySelector('i'), own = new Map(); let sid = null, sx = 0, sy = 0; const home = () => { stick.style.transform = ''; knob.style.transform = ''; stick.classList.remove('on'); };
+  const A = { root,
+    start(t, el) { const b = el.closest && el.closest('[data-t]'); if (b && root.contains(b)) { own.set(t.identifier, b); T[b.dataset.t] = true; b.classList.add('on'); } else if (sid === null && zone.contains(el)) { sid = t.identifier; sx = t.clientX; sy = t.clientY; stick.style.transform = ''; const h = stick.getBoundingClientRect(); stick.style.transform = `translate(${(sx - h.left - h.width / 2) / s}px,${(sy - h.top - h.height / 2) / s}px)`; stick.classList.add('on'); T.st = 0; } },
+    move(t) { if (t.identifier !== sid) return; const m = Math.max(34, stick.offsetWidth * s * 0.36), dx = clamp(t.clientX - sx, -m, m), dy = clamp(t.clientY - sy, -m, m); if (Math.abs(t.clientX - sx) > m) sx = t.clientX - Math.sign(t.clientX - sx) * m; knob.style.transform = `translate(${dx / s}px,${dy / s * 0.4}px)`; const q = dx / m, z = 0.08; T.st = Math.abs(q) < z ? 0 : Math.sign(q) * ((Math.abs(q) - z) / (1 - z)) ** (1.55 - S.set.sens * 0.09); },
+    end(live) { for (const [id, b] of own) if (!live.has(id)) { own.delete(id); if (![...own.values()].includes(b)) { T[b.dataset.t] = false; b.classList.remove('on'); } } if (sid !== null && !live.has(sid)) { sid = null; T.st = 0; home(); } },
+    reset() { own.clear(); sid = null; Object.assign(T, newT()); home(); root.querySelectorAll('.on').forEach(b => b.classList.remove('on')); } };
+  AREAS.push(A); return A;
+}
+export const clearTouch = () => { for (const a of AREAS) a.reset(); AREAS.length = 0; }, resetTouch = () => { for (const a of AREAS) a.reset(); };
+export function bindTouch(layer) { const live = e => new Set([...e.touches].map(t => t.identifier)), end = e => { const L = live(e); for (const a of AREAS) a.end(L); }; layer.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) for (const a of AREAS) if (a.root.contains(t.target)) a.start(t, t.target); }, { passive: false }); layer.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) for (const a of AREAS) a.move(t); }, { passive: false }); layer.addEventListener('touchend', end); layer.addEventListener('touchcancel', end); }
+/* يد التحكم */
+export const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(p => p && p.connected); const pv = {}; let padEdge = {};
+export function pollPads() { padEdge = {}; const L = pads(); L.forEach((p, n) => { const b = p.buttons.map(q => q.pressed), o = pv[n] || [], ax = [p.axes[0] < -0.5, p.axes[0] > 0.5, p.axes[1] < -0.5, p.axes[1] > 0.5], oa = o.ax || []; const e = i => b[i] && !o[i]; padEdge[n] = { start: e(9) }; if (nav) { if (e(14) || ax[0] && !oa[0]) nav('left'); if (e(15) || ax[1] && !oa[1]) nav('right'); if (e(12) || ax[2] && !oa[2]) nav('up'); if (e(13) || ax[3] && !oa[3]) nav('down'); if (e(0)) nav('ok'); if (e(1)) nav('esc'); if (e(9)) nav('pause'); } b.ax = ax; pv[n] = b; }); }
+const padIn = (p, c) => { const b = p.buttons, v = i => b[i] ? b[i].value || (b[i].pressed ? 1 : 0) : 0; let x = p.axes[0] || 0; x = Math.abs(x) < 0.14 ? 0 : Math.sign(x) * ((Math.abs(x) - 0.14) / 0.86) ** 1.25; if (v(14)) x = -1; if (v(15)) x = 1; if (Math.abs(x) > Math.abs(c.st)) c.st = x; c.th = Math.max(c.th, v(0), v(7)); c.br = Math.max(c.br, v(6), v(1)); c.dr = c.dr || !!(v(5) || v(4)); c.use = c.use || !!(v(2) || v(3)); c.back = c.back || !!v(11) || !!v(10); };
+/* توزيع التحكم على اللاعبين: k الكيبورد، pad يد التحكم، touch نص الشاشة. يرجع null لو ما يكفي */
+/* الكيبورد يكفي اثنين. الآيباد أربعة، والتلفون اثنين */
+export const most = touch => touch && Math.min(innerWidth, innerHeight) >= 640 ? 4 : 2;
+export function assign(n, touch) { if (n < 2) return [{ k: 'full', pad: 0, touch }]; const need = Math.max(0, n - pads().length); if (need > most(touch)) return null; return Array.from({ length: n }, (_, i) => i < need ? touch ? { touch: true } : { k: need === 1 ? 'full' : 'ab'[i] } : { pad: i - need }); }
+export const label = a => a.touch ? 'لمس' : a.k === 'full' ? 'كيبورد' : a.k === 'a' ? 'كيبورد: A D • Shift درفت • E سلاح' : a.k === 'b' ? 'كيبورد: ← → • M درفت • N سلاح' : `يد التحكم ${a.pad + 1}`;
+export function read(a, c, T) {
+  const m = a.k === 'a' ? P1 : a.k === 'b' ? P2 : a.k ? K1 : null; if (m) { c.st = (any(m.r) ? 1 : 0) - (any(m.l) ? 1 : 0); c.th = any(m.u) ? 1 : 0; c.br = any(m.b) ? 1 : 0; c.dr = any(m.d); c.use = any(m.i); c.back = any(m.k); } else { c.st = c.th = c.br = 0; c.dr = c.use = c.back = false; }
+  const p = a.pad != null ? pads()[a.pad] : null; if (p) padIn(p, c); if (T) { if (Math.abs(T.st) > Math.abs(c.st)) c.st = T.st; c.dr = c.dr || T.dr; c.use = c.use || T.it; if (T.br) c.br = 1; } c.auto = 0; if ((S.set.auto || T) && !c.br && c.th < 1) { c.th = 1; c.auto = 1; } c.st = clamp(c.st, -1, 1); return c;
+}
+export const pressed = c => edge.has(c); export const flush = () => edge.clear(); export const padStart = () => Object.values(padEdge).some(e => e.start);
