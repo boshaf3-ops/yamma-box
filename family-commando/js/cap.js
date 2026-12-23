@@ -11,7 +11,7 @@ export const CAPS = {
 };
 const laser = (x, y, d) => { let l = 0; while (l < 1200 && G.gy(x + d * l) > y) l += 16; return l; };
 export class Cap extends Foe {
-  constructor(id, x, y, g, o) { super('cap', x, y, o); const c = CAPS[id]; this.id = id; this.c = c; this.g = g; this.hp = this.max = (13 + G.i * 1.7) * c.hp * G.D.bh * (G.two ? 1.35 : 1); this.st = 'in'; this.touch = 0; this.a = 'r'; this.cd = 40; this.say = c.say; this.gnd = 0; this.jmp = 1; this.boss = 1; this.sleep = 0; }
+  constructor(id, x, y, g, o) { super('cap', x, y, o); const c = CAPS[id]; this.id = id; this.c = c; this.g = g; this.hp = this.max = (13 + G.i * 1.7) * c.hp * G.D.bh * [1, 1.35, 1.65, 1.9][G.two | 0]; this.st = 'in'; this.touch = 0; this.a = 'r'; this.cd = 40; this.say = c.say; this.gnd = 0; this.jmp = 1; this.boss = 1; this.sleep = 0; }
   onHit(d, o) { if (this.st === 'in' && this.t < 20) return 0; if (o.ice) this.frz = 0; return o.ice ? d * .8 : d; }
   mz(k = this.fk) { const q = A.cap.F[this.id + '.' + k]; return [this.x + this.dir * (q && q[6] || 64), this.y - (q && q[7] || 62)]; }
   ai(p, dx) { const T = this.t, ad = Math.abs(dx), L = G.cx + 34, Rr = G.cx + V.W - 34, id = this.id; if (this.st !== 'in') { if (this.x < L) this.x = Math.max(this.x, Math.min(L, this.x + 7)); if (this.x > Rr) this.x = Math.min(this.x, Math.max(Rr, this.x - 7)); }

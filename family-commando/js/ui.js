@@ -1,6 +1,6 @@
 /* القوائم: HTML للأزرار، وكل كلمة فيها مرسومة بخط البكسلات */
 import { A, V, cl } from './core.js';
-import { ptext, num, numW, wrap, LOGO } from './ptxt.js';
+import { ptext, num, numW, wrap } from './ptxt.js';
 import { HERO, DIFF } from './world.js';
 import { LEVELS } from './levels.js';
 import { S, save } from './save.js';
@@ -19,9 +19,9 @@ const size = c => { c.style.width = `calc(var(--u) * var(--f, 1) * ${c.width * 2
 /* إذا الشاشة أطول من الجهاز نصغّرها لين تدخل كلها */
 const fitS = () => { const s = ui.querySelector('.scr:not(.map):not(.hit)'); if (!s) return; s.style.removeProperty('--f'); const R = s.getBoundingClientRect(); let a = 1e9, b = -1e9, m = 0; for (const e of s.children) { const r = e.getBoundingClientRect(); if (r.height) { a = Math.min(a, r.top); b = Math.max(b, r.bottom); m = Math.max(m, r.width, e.scrollWidth); } } const q = getComputedStyle(s), h = R.height - parseFloat(q.paddingTop) - parseFloat(q.paddingBottom); const k = Math.min(1, h / (b - a), (R.width - 16) / m); if (k < .995) s.style.setProperty('--f', k.toFixed(3)); };
 addEventListener('resize', () => setTimeout(fitS, 60));
-export function paint(root = ui) { for (const c of root.querySelectorAll('canvas.pt:not([data-ok])')) { c.dataset.ok = 1; const x = c.getContext('2d'); if (c.dataset.n != null) { const k = +c.dataset.z; c.width = numW(c.dataset.n, k); c.height = 8 * k + 3; num(x, c.dataset.n, 0, 0, k, c.dataset.s); } else { const q = ptext(c.dataset.t, +c.dataset.z, c.dataset.s); c.width = q.width; c.height = q.height; x.drawImage(q, 0, 0); } size(c); } for (const c of root.querySelectorAll('canvas.lg:not([data-ok])')) { c.dataset.ok = 1; const q = logoC(); c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); size(c); } }
+export function paint(root = ui) { for (const c of root.querySelectorAll('canvas.pt:not([data-ok])')) { c.dataset.ok = 1; const x = c.getContext('2d'); if (c.dataset.n != null) { const k = +c.dataset.z; c.width = numW(c.dataset.n, k); c.height = 8 * k + 3; num(x, c.dataset.n, 0, 0, k, c.dataset.s); } else { const q = ptext(c.dataset.t, +c.dataset.z, c.dataset.s); c.width = q.width; c.height = q.height; x.drawImage(q, 0, 0); } size(c); } for (const c of root.querySelectorAll('canvas.lg:not([data-ok])')) { const q = logoC(); if (!q) continue; c.dataset.ok = 1; c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); size(c); } }
 export const setT = (c, t) => { if (c.dataset.t === t || c.dataset.n === t) return; if (c.dataset.n != null) c.dataset.n = t; else c.dataset.t = t; delete c.dataset.ok; paint(c.parentNode); };
-let LG = null; export const logoC = () => LG || (LG = LOGO());
+let LG = null; export const logoC = () => { const a = A.menu; if (LG || !a) return LG; LG = document.createElement('canvas'); LG.width = 356; LG.height = 200; const x = LG.getContext('2d'); for (const k of ['lp', 'l1', 'l2', 'lh']) { const q = a.F[k]; x.drawImage(a.im, q[0], q[1], q[2], q[3], -q[4], -q[5], q[2], q[3]); } return LG; };
 let foc = null, back = null, tick = null; const fb = () => [...ui.querySelectorAll('[data-b]:not([hidden])')];
 const setF = (e, q) => { if (!e || e === foc) return; if (foc) foc.classList.remove('f'); foc = e; e.classList.add('f'); if (!q) sfx('move'); if (e.onfoc) e.onfoc(); };
 export const focusEl = e => setF(e, 1);

@@ -1,7 +1,7 @@
 /* البطل: ركض وقفز وانبطاح وتصويب لخمس جهات، ودبابة الدلّة */
 import { V, A, g, Z, spr, put, scr, world, snap, cl, rr, ri } from './core.js';
 import { STAGE_W } from './levels.js';
-import { G, WP, AIM, PERK, fire, fx, debris, boom, text, score, quake, floorAt, hitFoe, hitCrate } from './world.js';
+import { G, WP, PST, PCOL, AIM, PERK, fire, fx, debris, boom, text, score, quake, floorAt, hitFoe, hitCrate } from './world.js';
 import { ptext, num } from './ptxt.js';
 import { sfx } from './audio.js';
 export class Player {
@@ -56,7 +56,7 @@ export class Player {
     const pale = this.inv > 0 && this.st === 'on' && this.inv & 4 || this.st === 'drop' && this.tt & 4 ? 'w' : 0, lk = this.st === 'drop' ? 'l.j3' : this.low(), l = a.F[lk], u = this.up(a), w = pale || (this.wf > 26 && this.wf & 2 ? 'w' : 0); spr(a, lk, x, y, fl, w); const br = this.gs > 0 ? 4 : this.gnd && !this.vx && !this.cr && this.an % 72 > 38 ? 2 : 0, rx = this.ft > 0 && this.ft > 3 && this.gun() !== 'F' ? -this.dir * 2 : 0; spr(a, u, x + rx + (fl ? -1 : 1) * l[6], y - l[7] + br, fl, w);
     if (this.kt > 1 && this.kt < 18) spr(A.fx, 'cw' + (this.ks ? 1 : 0) + Math.min(3, (18 - this.kt) / 4 | 0), x + this.dir * 14, y - (this.cr ? 34 : 56), fl); this.tag(x, y); }
   /* سهم اللاعب فوق الراس أول ما ينزل */
-  tag(x, y) { if (!(this.mk > 0) || this.mk < 60 && this.mk & 4) return; const X = Math.round((x + V.tx) * Z), Y = Math.round((y + V.ty) * Z) - 74 - ((G.t >> 3) & 1); scr(); num(g, (this.i + 1) + 'P', X, Y, 1, this.i ? 'blue' : 'red', 2); g.fillStyle = '#0a1230'; g.fillRect(X - 5, Y + 11, 11, 2); g.fillStyle = this.i ? '#ffb81e' : '#48a8f0'; for (let j = 0; j < 5; j++) g.fillRect(X - 4 + j, Y + 12 + j, 9 - j * 2, 1); world(); }
+  tag(x, y) { if (!(this.mk > 0) || this.mk < 60 && this.mk & 4) return; const X = Math.round((x + V.tx) * Z), Y = Math.round((y + V.ty) * Z) - 74 - ((G.t >> 3) & 1); scr(); num(g, (this.i + 1) + 'P', X, Y, 1, G.two ? PST[this.i] : 'red', 2); g.fillStyle = '#0a1230'; g.fillRect(X - 5, Y + 11, 11, 2); g.fillStyle = G.two ? PCOL[this.i] : '#48a8f0'; for (let j = 0; j < 5; j++) g.fillRect(X - 4 + j, Y + 12 + j, 9 - j * 2, 1); world(); }
 }
 export class Tank {
   constructor(x) { Object.assign(this, { x, y: G.gy(x), vy: 0, gnd: 1, dir: 1, an: 0, hp: 10, fls: 0, by: null, wait: 0, cd: 0, ff: 0 }); }

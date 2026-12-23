@@ -5,6 +5,8 @@ import { LEVELS, STAGE_W, groundOf } from './levels.js';
 import { sfx } from './audio.js';
 export const G = { on: 0 };
 export const DIFF = [{ n: 'سهل', hp: 3, lv: 5, fr: 1.8, bs: .78, bh: .62 }, { n: 'وسط', hp: 1, lv: 5, fr: 1.3, bs: .88, bh: .82 }, { n: 'صعب', hp: 1, lv: 3, fr: .85, bs: 1.08, bh: 1.15 }];
+/* لون كل لاعب: الأول ذهبي، الثاني أزرق، الثالث أخضر، الرابع وردي */
+export const PST = ['gold', 'blue', 'green', 'pink'], PCOL = ['#ffb81e', '#48a8f0', '#5ad05a', '#ff6ab4'];
 export const HERO = { ember: { n: 'شافع', c: '#ff7a2a' }, gale: { n: 'خالد', c: '#35c46a' }, gamer: { n: 'حمودي', c: '#9a6af0' }, solar: { n: 'عزوز', c: '#ffc83a' }, rose: { n: 'جوجو', c: '#ff6ab4' } };
 /* ميزة كل بطل: pd ضرر المسدس، am ذخيرة زيادة، st يبدأ بسلاح، bo قنابل، sp سرعة، kn الخنجر */
 export const PERK = { ember: { t: 'مسدسه أقوى مسدس', pd: 1.7, s: [5, 3, 3] }, gale: { t: 'ذخيرته أكثر من غيره', am: 1.5, s: [3, 4, 3] }, gamer: { t: 'يبدأ ومعاه الرشاش', st: 'H', s: [4, 5, 2] }, solar: { t: 'قنابله أكثر وأقوى', bo: 20, bd: 1.5, s: [4, 3, 3] }, rose: { t: 'أسرع وحدة وخنجرها قوي', sp: 1.1, kn: 1.8, s: [3, 2, 5] } };
