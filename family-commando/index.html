@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>كوماندوز العيلة</title>
+<meta name="description" content="لعبة أكشن وتصويب مع أبطال العيلة في 9 محطات من البحرين">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a0f1e">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/version.js"></script>
+</head>
+<body>
+<canvas id="cv" width="480" height="270"></canvas>
+<div id="touch" hidden></div>
+<button id="pauseB" hidden aria-label="إيقاف مؤقت"><i></i></button>
+<div id="ui"></div>
+<div id="load"><div class="lgb"></div><div class="ld"><i></i></div><div class="tip"></div></div>
+<div id="rot"><i></i><b>لف الجهاز بالعرض عشان تلعب</b></div>
+<script src="js/sfx.js"></script>
+<script type="module" src="js/main.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});</script>
+</body>
+</html>
