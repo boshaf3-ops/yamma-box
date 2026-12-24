@@ -1,5 +1,5 @@
 /* رقم نسخة اللعبة: غيّره مع كل رفع. الصفحة المفتوحة تتحدّث من نفسها وهي بالقائمة */
-window.FC_BUILD = '2';
+window.FC_BUILD = '3';
 window.FCUpdate = { busy: false, async check(can) {
   if (this.busy || !/^https?:/.test(location.protocol)) return; this.busy = true;
   try { const m = (await (await fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' })).text()).match(/FC_BUILD = '([^']+)'/);
