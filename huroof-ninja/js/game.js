@@ -1,6 +1,6 @@
 /* اللعب: الرمي، الحركة، القص، والجولات */
 import { ABC, ALIKE, EASY, PAIRS, SIMILAR, WORDS, STAGES, NAMES, COLORS, css } from './data.js';
-import { rot, mul, axisRot } from './gl.js';
+import { rot, mul, axisRot, MAXCUT } from './gl.js';
 import * as fx from './fx.js';
 import { sfx } from './audio.js';
 import { S as SAVE, save } from './save.js';
@@ -84,8 +84,11 @@ export function update(dt) {
   for (let i = G.queue.length - 1; i >= 0; i--) { const q = G.queue[i]; q.at -= d; if (q.at <= 0) { G.queue.splice(i, 1); launch(q); } }
   for (let i = G.objs.length - 1; i >= 0; i--) {
     const o = G.objs[i]; o.t += d; o.vy += o.g * d; o.x += o.vx * d; o.y += o.vy * d;
-    if (o.half) o.R = mul(axisRot(o.ax[0], o.ax[1], o.ax[2], o.w * o.t), o.R0);
-    else {
+    if (o.half) {
+      o.R = mul(axisRot(o.ax[0], o.ax[1], o.ax[2], o.w * o.t), o.R0);
+      if (o.x < G.S * .15) o.vx = Math.abs(o.vx); else if (o.x > G.W - G.S * .15) o.vx = -Math.abs(o.vx);
+      if (o.y < G.S * .35 && o.vy < 0) o.vy = 0;
+    } else {
       orient(o);
       if (o.x < o.r * .8) o.vx = Math.abs(o.vx); else if (o.x > G.W - o.r * .8) o.vx = -Math.abs(o.vx);
       if (o.bomb) { const p = bombTip(o); fx.spark(p[0], p[1], G.S); if (Math.random() < .5) fx.spark(p[0], p[1], G.S); }
@@ -105,13 +108,16 @@ export function hit(x0, y0, x1, y1) {
   if (G.paused || G.phase === 'card' || G.mode === 'idle') return 0;
   let n = 0; const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
   for (let i = G.objs.length - 1; i >= 0; i--) {
-    const o = G.objs[i]; if (!o || o.half || o.y > G.H + o.r * .4) continue;
+    const o = G.objs[i]; if (!o || o.y > G.H + o.r * .4) continue;
+    if (o.half) { /* القطع تنقص مرة ثانية وثالثة */
+      if (G.t - o.born < .1 || !touches(o, x0, y0, x1, y1)) continue;
+      const [ux, uy, hx, hy] = line(o, x0, y0, x1, y1); G.objs.splice(i, 1); recut(o, ux, uy, hx, hy); continue;
+    }
     const t = L2 ? Math.max(0, Math.min(1, ((o.x - x0) * dx + (o.y - y0) * dy) / L2)) : 0, ex = o.x - x0 - dx * t, ey = o.y - y0 - dy * t;
     if (ex * ex + ey * ey > (o.r * (o.bomb ? .92 : 1)) ** 2) continue;
-    let ux = dx, uy = dy; if (L2 < 4) { const a = rnd(-.6, .6) + (Math.random() < .5 ? Math.PI : 0); ux = Math.cos(a); uy = Math.sin(a); }
-    const l = Math.hypot(ux, uy); G.objs.splice(i, 1); n++;
+    const [ux, uy, hx, hy] = line(o, x0, y0, x1, y1); G.objs.splice(i, 1); n++;
     if (o.bomb) { boom(o); break; }
-    slice(o, ux / l, uy / l, x0 + dx * t, y0 + dy * t);
+    slice(o, ux, uy, hx, hy);
   }
   return n;
 }
@@ -123,20 +129,83 @@ function boom(o) {
   G.hearts--; fx.say(G.hearts ? 'انتبه! قنبلة' : 'بووم!', o.x, o.y, '#ffcf4a', G.S * .3, 1.2); G.on('hud'); G.on('hurt');
   if (G.hearts <= 0) end(false, 'bomb');
 }
-function slice(o, dx, dy, hx, hy) {
-  const S = G.S, c = css(o.col), R = o.R, s = o.s;
-  /* خط السكين بإحداثيات الحرف نفسه */
-  const det = R[0] * R[4] - R[3] * R[1]; let px = 0, py = 0, lx = dx, ly = dy;
-  if (Math.abs(det) > .2) { const rx = (hx - o.x) / s, ry = (hy - o.y) / s; px = (R[4] * rx - R[3] * ry) / det; py = (-R[1] * rx + R[0] * ry) / det; lx = (R[4] * dx - R[3] * dy) / det; ly = (-R[1] * dx + R[0] * dy) / det; }
-  const l = Math.hypot(lx, ly) || 1, nx = -ly / l, ny = lx / l, off = Math.max(-24, Math.min(24, px * nx + py * ny)), cut = [nx * off, ny * off, nx, ny];
-  let sx = R[0] * nx + R[3] * ny, sy = R[1] * nx + R[4] * ny; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
-  const cutData = G.R.glyphCut(o.ch, cut);
-  for (const side of [1, -1]) {
-    const ax = [-sy * side + rnd(-.3, .3), sx * side + rnd(-.3, .3), side * rnd(.3, .9)], al = Math.hypot(...ax);
-    G.objs.push({ half: true, ch: o.ch, col: o.col, s, x: o.x + sx * side * S * .03, y: o.y + sy * side * S * .03, vx: o.vx * .5 + sx * side * S * 1.5 + dx * S * .5, vy: Math.min(o.vy, 0) * .35 + sy * side * S * 1.5 - S * .9, g: o.g * 1.35, t: 0, R0: R, R, ax: ax.map(v => v / al), w: rnd(1.6, 3.4), side, cut, cutData, r: o.r });
+/* اتجاه السكين وأقرب نقطة منها للشي */
+function line(o, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((o.x - x0) * dx + (o.y - y0) * dy) / L2)) : 0;
+  let ux = dx, uy = dy; if (L2 < 4) { const a = rnd(-.6, .6) + (Math.random() < .5 ? Math.PI : 0); ux = Math.cos(a); uy = Math.sin(a); }
+  const l = Math.hypot(ux, uy);
+  return [ux / l, uy / l, x0 + dx * t, y0 + dy * t];
+}
+/* ——— القطع ——— نعرف شكل كل قطعة من نقاط داخل الحرف */
+const STEP = 4, CRUMB = 10, MANY = 90, cache = new Map();
+function points(ch) {
+  let p = cache.get(ch); if (p) return p;
+  const g = G.R.mesh(ch).g, N = Math.round(Math.sqrt(g.a.length)), H = N / 2; p = [];
+  for (let y = STEP / 2; y < N; y += STEP) for (let x = STEP / 2; x < N; x += STEP) if (g.a[(y | 0) * N + (x | 0)] > .5) p.push([x - H, y - H]);
+  cache.set(ch, p); return p;
+}
+/* خط قص قديم ما عاد له أثر على القطعة ينشال */
+function prune(ch, cuts) {
+  const all = points(ch);
+  for (let i = cuts.length - 2; i >= 0; i--) {
+    const [nx, ny, d] = cuts[i];
+    if (!all.some(([x, y]) => nx * x + ny * y - d < STEP && cuts.every((c, j) => j === i || c[0] * x + c[1] * y >= c[2]))) cuts.splice(i, 1);
   }
+  return cuts;
+}
+/* لمست القطعة نفسها؟ نقيس على نقاطها وين ما صارت على الشاشة */
+function touches(o, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, R = o.R, s = o.s, pad = Math.max(12, G.S * .08);
+  const d = L2 ? Math.max(0, Math.min(1, ((o.x - x0) * dx + (o.y - y0) * dy) / L2)) : 0;
+  if (Math.hypot(o.x - x0 - dx * d, o.y - y0 - dy * d) > o.r + pad) return false;
+  for (const [px, py] of o.pts) {
+    const a = (px - o.piv[0]) * s, b = (py - o.piv[1]) * s, x = o.x + R[0] * a + R[3] * b, y = o.y + R[1] * a + R[4] * b;
+    const t = L2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L2)) : 0;
+    if ((x - x0 - dx * t) ** 2 + (y - y0 - dy * t) ** 2 < pad * pad) return true;
+  }
+  return false;
+}
+/* يقص حرف كامل أو قطعة منه قطعتين */
+function chop(o, dx, dy, hx, hy) {
+  const S = G.S, R = o.R, s = o.s, piv = o.piv || [0, 0], pts = o.pts || points(o.ch), c = css(o.col);
+  /* خط السكين بإحداثيات الحرف نفسه */
+  const det = R[0] * R[4] - R[3] * R[1]; let px = piv[0], py = piv[1], lx = dx, ly = dy;
+  if (Math.abs(det) > .2) { const rx = (hx - o.x) / s, ry = (hy - o.y) / s; px += (R[4] * rx - R[3] * ry) / det; py += (-R[1] * rx + R[0] * ry) / det; lx = (R[4] * dx - R[3] * dy) / det; ly = (-R[1] * dx + R[0] * dy) / det; }
+  const l = Math.hypot(lx, ly) || 1; let nx = -ly / l, ny = lx / l;
+  const range = () => { let lo = 1e9, hi = -1e9; for (const [x, y] of pts) { const v = nx * x + ny * y; if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; };
+  let [lo, hi] = range(); if (hi - lo < 16) { [nx, ny] = [-ny, nx]; [lo, hi] = range(); }
+  const d = Math.max(lo + (hi - lo) * .24, Math.min(hi - (hi - lo) * .24, nx * px + ny * py));
+  let sx = R[0] * nx + R[3] * ny, sy = R[1] * nx + R[4] * ny; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
+  for (const side of [1, -1]) {
+    const mine = pts.filter(([x, y]) => (nx * x + ny * y >= d) === (side > 0)); if (!mine.length) continue;
+    let cx = 0, cy = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [x, y] of mine) { cx += x; cy += y; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    cx /= mine.length; cy /= mine.length;
+    let r = 0; for (const [x, y] of mine) r = Math.max(r, Math.hypot(x - cx, y - cy));
+    const a = (cx - piv[0]) * s, b = (cy - piv[1]) * s, x = o.x + R[0] * a + R[3] * b, y = o.y + R[1] * a + R[4] * b;
+    const cuts = prune(o.ch, [...(o.cuts || []), [nx * side, ny * side, d * side]]);
+    if (mine.length < CRUMB || cuts.length > MAXCUT) { fx.juice(x, y, c, dx, dy, S * .7, 10); continue; } // صارت فتات
+    const ax = [-sy * side * .45 + rnd(-.2, .2), sx * side * .45 + rnd(-.2, .2), side * rnd(.8, 1.2)] /* تلف وأغلب وجهها لنا عشان يبان لونها */, al = Math.hypot(...ax);
+    G.objs.push({ half: true, ch: o.ch, col: o.col, s, x: x + sx * side * S * .03, y: y + sy * side * S * .03,
+      vx: o.vx * .35 + sx * side * S * 1.1 + dx * S * .35, vy: Math.min(o.vy, 0) * .3 + sy * side * S * .8 - S * 1.25, g: o.half ? o.g : o.g * .8,
+      t: 0, born: G.t, R0: R, R, ax: ax.map(v => v / al), w: rnd(1.4, 3), piv: [cx, cy], pts: mine, cuts, box: [x0 - 4, y0 - 4, x1 + 4, y1 + 4], r: r * s });
+  }
+  /* إذا كثرت القطع، أقدمها يصير فتات */
+  let extra = G.objs.reduce((n, p) => n + (p.half ? 1 : 0), 0) - MANY;
+  for (let i = 0; extra > 0 && i < G.objs.length; i++) if (G.objs[i].half) { const p = G.objs[i]; fx.juice(p.x, p.y, css(p.col), dx, dy, S * .5, 6); G.objs.splice(i--, 1); extra--; }
+}
+function slice(o, dx, dy, hx, hy) {
+  const S = G.S, c = css(o.col);
+  chop(o, dx, dy, hx, hy);
   fx.juice(o.x, o.y, c, dx, dy, S); fx.splat(o.x, o.y, c, dx, dy, S); sfx('slash', rnd(.95, 1.15)); sfx('squish', rnd(1, 1.3));
   judge(o);
+}
+function recut(o, dx, dy, hx, hy) {
+  chop(o, dx, dy, hx, hy);
+  fx.juice(hx, hy, css(o.col), dx, dy, G.S * .6, 9); sfx('slash', rnd(1.15, 1.4)); sfx('squish', rnd(1.25, 1.6));
+  /* إذا خلصت الجولة وهو لين يقص، ننطر عليه شوي */
+  if (G.phase === 'between' && G.t < G.stretch) G.wait = Math.max(G.wait, 1.1);
 }
 function judge(o) {
   if (G.mode === 'attract' || G.phase !== 'play') return;
@@ -157,13 +226,13 @@ function judge(o) {
 function check() {
   const done = G.stage.mode === 'word' ? G.slots.every(x => x.done) : G.targets.every(t => t.got >= t.reps);
   if (!done) return;
-  G.phase = 'between'; G.wait = G.stage.mode === 'word' ? 2.8 : 1.8; G.queue = []; sfx('check'); G.on('round', G.rounds[G.ri]);
+  G.phase = 'between'; G.stretch = G.t + 7; G.wait = G.stage.mode === 'word' ? 2.8 : 1.8; G.queue = []; sfx('check'); G.on('round', G.rounds[G.ri]);
 }
 /* كومبو لما تنقص 3 بسحبة وحدة */
 export function combo(n, x, y) { fx.say(`كومبو ×${n}`, x, y - G.S * .6, '#ffe45a', G.S * .34, 1.3); sfx('free'); if (G.mode === 'play') { G.time += 2; G.on('hud'); } }
 export function draw(now) {
   const R = G.R; R.clear();
-  for (const o of G.objs) R.draw({ x: o.x, y: o.y, R: o.R, s: o.s, ch: o.ch, bomb: o.bomb, color: o.col, side: o.side, cut: o.cut, cutData: o.cutData, time: (now / 1000) % (Math.PI * 2), glint: o.bomb || o.half ? -1 : ((now / 900 + o.ph) % 4) - .2 });
+  for (const o of G.objs) { if (!o.half) o.glint = o.bomb ? -1 : ((now / 900 + o.ph) % 4) - .2; o.time = (now / 1000) % (Math.PI * 2); o.color = o.col; R.draw(o); }
   const q = G.fxq; /* الفتيل فوق القنبلة */
   for (const o of G.objs) if (o.bomb) { const [tx, ty, cx, cy] = bombTip(o); q.strokeStyle = '#d9b27c'; q.lineWidth = Math.max(3, o.s * 9); q.lineCap = 'round'; q.beginPath(); q.moveTo(cx, cy); q.quadraticCurveTo(cx - 6 * o.s, ty, tx, ty); q.stroke(); q.fillStyle = '#fff6b0'; q.beginPath(); q.arc(tx, ty, (8 + Math.random() * 6) * o.s, 0, 7); q.fill(); }
 }

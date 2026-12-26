@@ -1,23 +1,23 @@
-/* محرك الحروف ثلاثي الأبعاد: وجه منقوش + جوانب حقيقية + مقطع القص */
+/* محرك الحروف ثلاثي الأبعاد: وجه منقوش + جوانب حقيقية + مقاطع القص (القطعة تنقص مرات) */
 import { N, glyph } from './glyph.js';
 export const DEPTH = 24;
+export const MAXCUT = 10; // أكثر خطوط قص للقطعة الوحدة
 const VS = `attribute vec3 p; attribute vec3 n; attribute vec2 uv; attribute float k;
-uniform vec2 res, ctr; uniform mat3 R; uniform float s; uniform mediump float side; uniform mediump vec4 cut;
+uniform vec2 res, ctr, piv; uniform mat3 R; uniform float s;
 varying vec2 vUv; varying vec3 vL; varying vec3 vN; varying float vK;
 void main(){
-  vec3 w = R * (p * s); float D = 560. * s + 300.; float f = (D - w.z) / D;
+  vec3 w = R * (vec3(p.xy - piv, p.z) * s); float D = 560. * s + 300.; float f = (D - w.z) / D;
   vec2 q = ctr + w.xy / f;
   vec2 ndc = vec2(q.x / res.x * 2. - 1., 1. - q.y / res.y * 2.);
   gl_Position = vec4(ndc * f, -w.z / 2000. * f, f);
   vUv = uv; vL = p; vK = k;
-  vec3 nn = k > 1.5 && k < 2.5 ? vec3(-side * cut.zw, 0.) : n;
-  vN = R * nn;
+  vN = R * n;
 }`;
 const FS = `precision mediump float;
-uniform sampler2D tex; uniform vec3 color; uniform vec4 cut; uniform float side, shadow, glint, time;
+uniform sampler2D tex; uniform vec3 color; uniform vec3 pl[${MAXCUT}]; uniform float npl, shadow, glint, time;
 varying vec2 vUv; varying vec3 vL; varying vec3 vN; varying float vK;
 void main(){
-  if (side != 0. && (vK < 1.5 || vK > 2.5) && dot(vL.xy - cut.xy, cut.zw) * side < 0.) discard;
+  if (vK < 1.5) for (int i = 0; i < ${MAXCUT}; i++) { if (float(i) >= npl) break; if (dot(vL.xy, pl[i].xy) < pl[i].z) discard; }
   vec3 L = normalize(vec3(-.48, -.62, .62)); vec3 Nn = normalize(vN); float d = max(dot(Nn, L), 0.);
   float sp = pow(max(reflect(-L, Nn).z, 0.), 14.);
   vec3 c; float a = 1.;
@@ -31,7 +31,7 @@ void main(){
   } else if (vK < 1.5) {
     c = color * (.3 + .5 * d) + vec3(sp * .35);
   } else if (vK < 2.5) {
-    vec3 pale = mix(color, vec3(1.), .62);
+    vec3 pale = mix(color, vec3(1.), .42);
     float ring = .5 + .5 * sin(length(vL.xy) * .35 + vL.z * .25);
     c = mix(pale, mix(color, vec3(1.), .3), ring * .5) * (.82 + .2 * d);
   } else if (vK < 3.5) {
@@ -54,7 +54,8 @@ export function renderer(cv) {
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pr));
   gl.useProgram(pr);
   const A = ['p', 'n', 'uv', 'k'].map(n => gl.getAttribLocation(pr, n)), U = {};
-  for (const n of ['res', 'ctr', 'R', 's', 'side', 'cut', 'tex', 'color', 'shadow', 'glint', 'time']) U[n] = gl.getUniformLocation(pr, n);
+  for (const n of ['res', 'ctr', 'piv', 'R', 's', 'npl', 'tex', 'color', 'shadow', 'glint', 'time']) U[n] = gl.getUniformLocation(pr, n);
+  U.pl = gl.getUniformLocation(pr, 'pl[0]'); const planes = new Float32Array(MAXCUT * 3);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const buf = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return { b, n: data.length / 9 }; };
   const bind = m => { gl.bindBuffer(gl.ARRAY_BUFFER, m.b); [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 1, 32]].forEach(([i, sz, off]) => { gl.enableVertexAttribArray(A[i]); gl.vertexAttribPointer(A[i], sz, gl.FLOAT, false, 36, off); }); };
@@ -80,40 +81,50 @@ export function renderer(cv) {
       quad(o, [[0, y0, 0], [Math.cos(a) * r, y0, Math.sin(a) * r], [Math.cos(b) * r, y0, Math.sin(b) * r], [0, y0, 0]], [0, -1, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], 4); }
     return buf(o);
   })();
-  const cutBuf = gl.createBuffer();
-  /* مقطع القص: شرائح داخل الحرف على خط السكين */
-  function cutMesh(ch, cut) {
-    const g = glyph(ch), [px, py, nx, ny] = cut, dx = -ny, dy = nx, o = []; let start = null;
-    const at = t => { const x = Math.round(px + dx * t + H), y = Math.round(py + dy * t + H); return x >= 0 && y >= 0 && x < N && y < N && g.a[y * N + x] > .5; };
-    for (let t = -190; t <= 190; t += 2) {
-      const in_ = at(t);
-      if (in_ && start === null) start = t;
-      else if (!in_ && start !== null) { const a = [px + dx * start, py + dy * start], b = [px + dx * (t - 1), py + dy * (t - 1)]; quad(o, [[a[0], a[1], D], [b[0], b[1], D], [b[0], b[1], -D], [a[0], a[1], -D]], [0, 0, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], 2); start = null; }
-    }
-    return o;
+  /* مجسم قطعة: ظهرها، جوانبها، مقاطع القص، ووجهها */
+  function piece(ch, cuts, box) {
+    const g = glyph(ch), o = [], [x0, y0, x1, y1] = box;
+    const inside = (x, y, skip, m) => cuts.every((c, i) => i === skip || c[0] * x + c[1] * y >= c[2] - m);
+    const flat = (z, nz) => quad(o, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, nz], [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [(x + H) / N, (y + H) / N]), 0);
+    flat(-D, -1);
+    for (const [ax, ay, bx, by, n1, m1, n2, m2] of g.segs) if (inside((ax + bx) / 2 - H, (ay + by) / 2 - H, -1, 3)) quad(o, [[ax - H, ay - H, D], [bx - H, by - H, D], [bx - H, by - H, -D], [ax - H, ay - H, -D]], [[n1, m1, 0], [n2, m2, 0], [n2, m2, 0], [n1, m1, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], 1);
+    cuts.forEach(([nx, ny, d], i) => {
+      const px = nx * d, py = ny * d, dx = -ny, dy = nx; let start = null;
+      for (let t = -190; t <= 190; t += 2) {
+        const lx = px + dx * t, ly = py + dy * t, x = Math.round(lx + H), y = Math.round(ly + H);
+        const on = x >= 0 && y >= 0 && x < N && y < N && g.a[y * N + x] > .5 && inside(lx, ly, i, 0);
+        if (on && start === null) start = t;
+        else if (!on && start !== null) { const a = [px + dx * start, py + dy * start], b = [px + dx * (t - 1), py + dy * (t - 1)]; quad(o, [[a[0], a[1], D], [b[0], b[1], D], [b[0], b[1], -D], [a[0], a[1], -D]], [-nx, -ny, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], 2); start = null; }
+      }
+    });
+    flat(D, 1);
+    return buf(o);
   }
-  let W = 1, Hh = 1;
+  let W = 1, Hh = 1, tick = 0; const held = new Set();
   return {
     resize(w, h, dpr) { W = w; Hh = h; cv.width = w * dpr | 0; cv.height = h * dpr | 0; gl.viewport(0, 0, cv.width, cv.height); },
-    clear() { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); },
-    mesh, glyphCut: (ch, cut) => cutMesh(ch, cut),
-    /* o: {x,y,R,s,ch|bomb,color,cut,side,cutData,glint,time,alpha} */
+    clear() {
+      /* نمسح مجسمات القطع اللي ما عادت تنرسم */
+      for (const m of held) if (m.seen < tick) { gl.deleteBuffer(m.b); held.delete(m); }
+      tick++; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    },
+    mesh,
+    /* o: {x,y,R,s,ch|bomb,color,cuts,box,piv,glint,time} */
     draw(o) {
       gl.uniform2f(U.res, W, Hh); gl.uniformMatrix3fv(U.R, false, o.R); gl.uniform1f(U.s, o.s); gl.uniform1f(U.time, o.time || 0); gl.uniform1f(U.glint, o.glint == null ? -1 : o.glint);
       gl.uniform1i(U.tex, 0); gl.uniform3fv(U.color, o.color || [1, 1, 1]);
-      gl.uniform1f(U.side, o.side || 0); gl.uniform4fv(U.cut, o.cut || [0, 0, 0, 1]);
-      const m = o.bomb ? bomb : mesh(o.ch); if (!o.bomb) gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      gl.uniform2fv(U.piv, o.piv || [0, 0]);
+      const cuts = o.cuts || []; planes.fill(0); cuts.forEach((c, i) => planes.set(c, i * 3)); gl.uniform3fv(U.pl, planes); gl.uniform1f(U.npl, cuts.length);
+      let m = o.bomb ? bomb : mesh(o.ch); if (!o.bomb) gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      if (o.cuts) { if (!o.gm) { o.gm = piece(o.ch, o.cuts, o.box); held.add(o.gm); } o.gm.seen = tick; m = o.gm; }
       bind(m);
       /* الظل */
       gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false);
       gl.uniform1f(U.shadow, .3); gl.uniform2f(U.ctr, o.x + 14 * o.s + 4, o.y + 22 * o.s + 6);
       if (o.bomb) gl.drawArrays(gl.TRIANGLES, 0, 16 * 24 * 6); else gl.drawArrays(gl.TRIANGLES, m.n - 6, 6);
       gl.depthMask(true); gl.uniform1f(U.shadow, 0); gl.uniform2f(U.ctr, o.x, o.y);
-      if (o.bomb) gl.drawArrays(gl.TRIANGLES, 0, m.n);
-      else if (o.side) {
-        gl.drawArrays(gl.TRIANGLES, 0, m.n);
-        if (o.cutData && o.cutData.length) { gl.bindBuffer(gl.ARRAY_BUFFER, cutBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o.cutData), gl.STREAM_DRAW); bind({ b: cutBuf }); gl.drawArrays(gl.TRIANGLES, 0, o.cutData.length / 9); }
-      } else gl.drawArrays(gl.TRIANGLES, 6, m.n - 6);
+      if (o.bomb || o.cuts) gl.drawArrays(gl.TRIANGLES, 0, m.n);
+      else gl.drawArrays(gl.TRIANGLES, 6, m.n - 6);
     },
   };
 }
