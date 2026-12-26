@@ -76,7 +76,9 @@ h2 { font-size: 1.8em; font-weight: 900; text-shadow: 0 .12em 0 #3a0a10; text-al
 #hud { bottom: auto; display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: 'h g s'; align-items: center; gap: .5em; padding: max(.5em, env(safe-area-inset-top)) max(.8em, env(safe-area-inset-right)) .3em max(.8em, env(safe-area-inset-left)); }
 .hearts { grid-area: h; font-size: 1.9em; color: #ff3b56; text-shadow: 0 .08em 0 #5a0814; display: flex; gap: .12em; line-height: 1; }
 .hearts s { text-decoration: none; }
-.hearts s.gone { color: #6a4a40; }
+.hearts s.gone { visibility: hidden; }
+.hearts s.pop { display: inline-block; animation: heartpop .7s ease-in both; }
+@keyframes heartpop { 30% { transform: scale(1.9) rotate(-12deg); opacity: 1; } 100% { transform: scale(.2) translateY(1.6em) rotate(40deg); opacity: 0; } }
 .goal { grid-area: g; display: flex; align-items: center; justify-content: center; gap: .3em; background: rgba(30, 10, 4, .68); border: .18em solid #ffc23a; border-radius: 1em; padding: .15em .6em; }
 .goal i { font-style: normal; font-size: 1.8em; }
 .goal b { font-size: 1.25em; direction: ltr; }

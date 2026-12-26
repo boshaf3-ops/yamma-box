@@ -49,7 +49,7 @@ export function hud() {
     goal = `<i>${G.rounds[G.ri].pic}</i>` + G.slots.map((s, i) => `<span class="slot ${s.done ? 'done' : ''} ${G.stage.ordered && i === next ? 'next' : ''}">${s.ch}</span>`).join('');
   } else goal = G.targets.map(t => `<span class="slot next">${t.ch}</span><b>${G.mode === 'practice' ? G.total : `${t.got}/${t.reps}`}</b>`).join('');
   const play = G.mode === 'play';
-  hudEl.innerHTML = `<div class="hearts">${play ? [1, 2, 3].map(i => `<s class="${G.hearts >= i ? '' : 'gone'}">❤</s>`).join('') : ''}</div><div class="goal">${goal}</div><div class="side">${play ? '<div class="clock"><b id="clk"></b><i><u id="bar"></u></i></div>' : ''}<button class="pause" data-a="pause" aria-label="إيقاف">❚❚</button></div>`;
+  hudEl.innerHTML = `<div class="hearts">${play ? [1, 2, 3].map(i => { const ago = G.t - G.lostT; return G.hearts >= i ? '<s>❤</s>' : i === G.hearts + 1 && ago >= 0 && ago < .7 ? `<s class="pop" style="animation-delay:-${ago.toFixed(2)}s">❤</s>` : '<s class="gone">❤</s>'; }).join('') : ''}</div><div class="goal">${goal}</div><div class="side">${play ? '<div class="clock"><b id="clk"></b><i><u id="bar"></u></i></div>' : ''}<button class="pause" data-a="pause" aria-label="إيقاف">❚❚</button></div>`;
   tick();
 }
 export function tick() {
@@ -70,5 +70,5 @@ export function win(n) {
   screen('dim', `<div class="talk">${abu('happy')}<div class="bubble"><p>${last ? 'ما شاء الله! غلبتوا أبو الحروف! 🏆' : n === 3 ? 'ممتاز! ولا أروع!' : 'أحسنتوا، فزتوا!'}</p><div class="stars">${[1, 2, 3].map(i => `<s class="${n >= i ? 'on' : ''}" style="animation-delay:${i * .25}s">★</s>`).join('')}</div><div class="row">${last ? '' : `<button class="btn big" data-a="stage" data-v="${G.si + 1}">التحدّي الجاي</button>`}<button class="btn" data-a="retry">مرة ثانية</button><button class="btn ghost" data-a="map">التحدّيات</button></div></div></div>`);
 }
 export function lose(why) {
-  screen('dim', `<div class="talk">${abu('sad')}<div class="bubble"><p>${why === 'time' ? 'خلص الوقت! قرّبتوا… جرّبوا مرة ثانية' : 'القنابل غلبتكم! انتبهوا لها وجرّبوا مرة ثانية'}</p><div class="row"><button class="btn big" data-a="retry">مرة ثانية</button><button class="btn ghost" data-a="map">التحدّيات</button></div></div></div>`);
+  screen('dim', `<div class="talk">${abu('sad')}<div class="bubble"><p>${why === 'time' ? 'خلص الوقت! قرّبتوا… جرّبوا مرة ثانية' : why === 'bomb' ? 'القنابل غلبتكم! خلصت القلوب، جرّبوا مرة ثانية' : 'خلصت القلوب الثلاثة! ركّزوا وجرّبوا مرة ثانية'}</p><div class="row"><button class="btn big" data-a="retry">مرة ثانية</button><button class="btn ghost" data-a="map">التحدّيات</button></div></div></div>`);
 }

@@ -48,9 +48,12 @@ function wave() {
   else {
     const need = needed(); if (!need.length) return;
     const n = Math.round(rnd(st.wave[0], st.wave[1]));
-    const alive = G.objs.some(o => !o.half && !o.bomb && need.includes(o.ch) && (o.vy < 0 || o.y < G.H * .75));
-    if (!alive || Math.random() < .5) list.push({ ch: pick(need) });
-    if (n >= 3 && need.length > 1 && Math.random() < .35) list.push({ ch: pick(need) });
+    /* ما نرمي نسختين من نفس المطلوب: كل واحد يفوت يشيل قلب */
+    const up = new Set(G.objs.filter(o => !o.half && !o.bomb && need.includes(o.ch) && (o.vy < 0 || o.y < G.H * .75)).map(o => o.ch));
+    let fresh = [...new Set(need)].filter(c => !up.has(c));
+    const add = () => { const c = pick(fresh); fresh = fresh.filter(x => x !== c); list.push({ ch: c }); };
+    if (fresh.length && (!up.size || Math.random() < .5)) add();
+    if (n >= 3 && fresh.length && Math.random() < .35) add();
     while (list.length < n) list.push({ ch: distractor(need) });
     if (st.bomb && G.waves > 2 && Math.random() < st.bomb * 1.25) list.push({ bomb: true });
   }
@@ -90,6 +93,11 @@ export function update(dt) {
       if (o.y < G.S * .35 && o.vy < 0) o.vy = 0;
     } else {
       orient(o);
+      if (!o.bomb && G.mode === 'play' && G.phase === 'play' && o.vy > 0) {
+        /* مطلوب من وهو فوق، ونزل وما انقص = قلب */
+        if (o.due == null) o.due = needed().includes(o.ch);
+        if (o.due && !o.free && o.y > G.H + o.r * .4 && needed().includes(o.ch)) { o.free = true; fx.say(`فاتك ${NAMES[o.ch]}`, o.x, G.H - G.S * .7, '#ff8f9d', G.S * .26, 1.4); sfx('back', .9); fx.blink('255,40,60', .22); loseHeart('miss'); }
+      }
       if (o.x < o.r * .8) o.vx = Math.abs(o.vx); else if (o.x > G.W - o.r * .8) o.vx = -Math.abs(o.vx);
       if (o.bomb) { const p = bombTip(o); fx.spark(p[0], p[1], G.S); if (Math.random() < .5) fx.spark(p[0], p[1], G.S); }
     }
@@ -123,11 +131,16 @@ export function hit(x0, y0, x1, y1) {
 }
 function boom(o) {
   fx.boom(o.x, o.y, G.S); sfx('boomb'); G.shake = 1;
-  for (const p of G.objs) { const a = Math.atan2(p.y - o.y, p.x - o.x); p.vx += Math.cos(a) * G.H * .8; p.vy += Math.sin(a) * G.H * .8 - G.H * .2; }
+  for (const p of G.objs) { p.free = true; /* اللي طيّره الانفجار ما ينحسب عليه */ const a = Math.atan2(p.y - o.y, p.x - o.x); p.vx += Math.cos(a) * G.H * .8; p.vy += Math.sin(a) * G.H * .8 - G.H * .2; }
   G.queue = []; G.spawnT = 1.6;
   if (G.mode !== 'play' || G.phase !== 'play') return;
-  G.hearts--; fx.say(G.hearts ? 'انتبه! قنبلة' : 'بووم!', o.x, o.y, '#ffcf4a', G.S * .3, 1.2); G.on('hud'); G.on('hurt');
-  if (G.hearts <= 0) end(false, 'bomb');
+  fx.say(G.hearts > 1 ? 'انتبه! قنبلة' : 'بووم!', o.x, o.y, '#ffcf4a', G.S * .3, 1.2); loseHeart('bomb');
+}
+/* كل غلطة قلب: قنبلة، حرف غلط، أو مطلوب فات */
+function loseHeart(why) {
+  if (G.mode !== 'play' || G.phase !== 'play' || G.hearts <= 0) return;
+  G.hearts--; G.lostT = G.t; fx.say('💔', G.W / 2, G.H * .28, '#fff', G.S * .5, 1.1); G.on('hud'); G.on('hurt');
+  if (G.hearts <= 0) end(false, why);
 }
 /* اتجاه السكين وأقرب نقطة منها للشي */
 function line(o, x0, y0, x1, y1) {
@@ -217,10 +230,11 @@ function judge(o) {
     if (G.mode === 'practice') { G.total++; const t = G.targets[0]; if (t.got >= t.reps) { t.got = 0; fx.say('ما شاء الله عليك!', G.W / 2, G.H * .4, '#ffe45a', S * .42, 1.6); sfx('cup'); } G.on('hud'); return; }
     G.on('hud'); check();
   } else {
+    if ((G.stage.mode === 'word' ? G.slots : G.targets).some(x => x.ch === ch) && !(G.stage.mode === 'word' && G.stage.ordered && G.slots.some(x => !x.done && x.ch === ch))) { fx.say(NAMES[ch], o.x, o.y - S * .3, '#fff', S * .22); return; } /* من المطلوب وخلّصناه قبل: مو غلط */
     sfx('back', .9); fx.blink('255,40,60', .22);
-    if (G.stage.mode === 'word' && G.stage.ordered && G.slots.some(x => !x.done && x.ch === ch)) { fx.say(`بالترتيب! أول ${NAMES[need[0]]}`, o.x, o.y - S * .3, '#ffd23f', S * .24, 1.4); return; }
+    if (G.stage.mode === 'word' && G.stage.ordered && G.slots.some(x => !x.done && x.ch === ch)) { fx.say(`بالترتيب! أول ${NAMES[need[0]]}`, o.x, o.y - S * .3, '#ffd23f', S * .24, 1.4); loseHeart('wrong'); return; }
     fx.say(`هذا ${NAMES[ch]}`, o.x, o.y - S * .3, '#ff8f9d', S * .26, 1.3);
-    if (G.mode === 'play') { G.time = Math.max(.5, G.time - 3); fx.say('−3', G.W / 2, 100, '#ff5d6c', 30); G.on('hud'); }
+    if (G.mode === 'play') { G.time = Math.max(.5, G.time - 3); fx.say('−3', G.W / 2, 100, '#ff5d6c', 30); loseHeart('wrong'); }
   }
 }
 function check() {
