@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>حروف نينجا</title>
+<meta name="description" content="لعبة تعليمية للأطفال: اشخط على الحروف واجمع الكلمات مع أبو الحروف">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#4a2412">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/version.js"></script>
+</head>
+<body>
+<div id="stage"><canvas id="bg"></canvas><canvas id="stain"></canvas><canvas id="gl"></canvas><canvas id="fx"></canvas></div>
+<div id="hud" hidden></div>
+<div id="ban"></div>
+<div id="ui"></div>
+<div id="load">أبو الحروف يجهّز الحروف…</div>
+<script src="js/sfx.js"></script>
+<script type="module" src="js/main.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});</script>
+</body>
+</html>
