@@ -773,7 +773,7 @@ const runner=(()=>{
  }
  if(cue?.spin){frame=bone(frame,0,1.02,0,cue.spin);frame=bone(frame,0,-1.02,0)}
  let root=bone(frame,shift*.017+weight+.026*knot-.05*tuck+rock,h-.38*Math.abs(rock),.041*knot);
- let spine=-.294*drive-(.18+.252*peak)*jump-.19*land+.68*stumble+.04*sin(phase*2)*drive;
+ let spine=-.375*drive-(.18+.252*peak)*jump-.19*land+.68*stumble+.04*sin(phase*2)*drive;
  spine+=-.75*bend-.093*glance-1.05*knot-.574*tuck-.045*launch+.047*shake-.53*bounce-.049*walk;
  let tilt=cueAt(5.72,6.24)*(1-cueAt(6.84,7.27));
  let leanSide=-lean*.141+.046*shift+.075*shake+.095*tuck-.08*knot;
@@ -782,8 +782,8 @@ const runner=(()=>{
  if(cue?.performance){
   M.body=bone(M.body,0,.005*sin(phase*1.47),0,cue.lean||0,cue.turn||0,cue.sway||0)
  }
- M.neck=bone(M.body,0,.642,-.007*drive,.112*drive+.07*tilt-.33*slide+.15*tuck,.108*twist-.033*slide-.34*(look-walk),-leanSide*.32);
- M.head=bone(M.neck,0,.093,-.009-.02*drive,.106*drive+.21*jump+.39*tilt-.335*glance+.15*bend+victoryNod-.582*slide+.08*pose+.213*tuck-.27*knot+.26*sin(PI*reset),.146*twist-.07*slide+.18*lean-.29*(look-walk)-.51*(cueAt(6.888,7.6)-celebrate)+.18*knot,-leanSide*.47+.04*slide);
+ M.neck=bone(M.body,0,.642,-.007*drive,.145*drive+.07*tilt-.33*slide+.15*tuck,.108*twist-.033*slide-.34*(look-walk),-leanSide*.32);
+ M.head=bone(M.neck,0,.093,-.009-.02*drive,.15*drive+.21*jump+.39*tilt-.335*glance+.15*bend+victoryNod-.582*slide+.08*pose+.213*tuck-.27*knot+.26*sin(PI*reset),.146*twist-.07*slide+.18*lean-.29*(look-walk)-.51*(cueAt(6.888,7.6)-celebrate)+.18*knot,-leanSide*.47+.04*slide);
  for(let s of [-1,1]){
  if(s===-1&&cue?.performance)M.head=bone(M.head,0,0,0,cue.nod||0,cue.look||0,cue.roll||0);
  let u=(t+(s<0?.5:0))%1;

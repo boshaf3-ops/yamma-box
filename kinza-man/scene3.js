@@ -126,7 +126,7 @@ const Scene3=(()=>{
  function lens(s,dt){
   const ratio=G3.size[0]/Math.max(1,G3.size[1])||innerWidth/innerHeight,tall=ratio<.9,z=-s.d,mode3=options.camera,C=lensState,chase=!!stage.boss;
   const in3=Stage3.insides.some(([a,b])=>s.d>a-3&&s.d<b+1)?1:0;C.in=mix(C.in||0,in3,1-Math.exp(-dt*5));
-  let back=(mode3===1?4.3:mode3===2?6.3:5.1)*(tall?1.34:1),h=(mode3===1?2.3:mode3===2?3.5:2.72)*(tall?1.22:1);h=mix(h,Math.min(h,2.5),C.in);
+  let back=(mode3===1?2.85:mode3===2?5.4:3.45)*(tall?1.5:1),h=(mode3===1?2.2:mode3===2?3:2.38)*(tall?1.2:1);h=mix(h,Math.min(h,2.5),C.in);
   const turbo=s.turbo||0;C.fov=mix(C.fov,1+.17*turbo,1-Math.exp(-dt*6));C.roll=mix(C.roll,(s.lean||0)*.035*mx,1-Math.exp(-dt*7));
   C.y=mix(C.y,h+s.j*.34-.42*(s.duck||0),1-Math.exp(-dt*9));s.jolt=Math.max(0,(s.jolt||0)-dt);
   const shake=options.shake?(s.hit*.09+s.jolt*.3+(s.crash&&s.crash.t<.3?.12:0)+turbo*.012):0,sx=sin(now*61)*shake,sy=sin(now*73)*shake;
@@ -136,7 +136,7 @@ const Scene3=(()=>{
    if(mode==='ending'){const a=smooth(s.end/1.3);eye=mixv(eye,[-1.1*(tall?0:1),1.35,z-(tall?5.2:4.1)],a);look=mixv(look,[tall?0:-.3,1.25,z+2],a)}
    return {eye,look,fov,roll:-C.roll}
   }
-  eye=[clamp(s.cameraX*.86,s.x-1.3,s.x+1.3)+sx,C.y+sy+(s.fall?1.4*smooth(s.fall.t):0),z+back];look=[s.cameraX*.74,s.fall?mix(1.3,-1.4,smooth(s.fall.t/.5)):1.3+s.j*.2-.2*(s.duck||0),z-5.5];
+  eye=[clamp(s.cameraX*.86,s.x-1.3,s.x+1.3)+sx,C.y+sy+(s.fall?1.4*smooth(s.fall.t):0),z+back];look=[s.cameraX*.74,s.fall?mix(1.3,-1.4,smooth(s.fall.t/.5)):(mode3===2?1.3:1.02)+s.j*.2-.2*(s.duck||0),z-5.5];
   if(s.fall)look[2]=mix(look[2],z-.5,smooth(s.fall.t/.5));
   // A hit pulls the camera back and down so the tumble stays in frame.
   C.hit=mix(C.hit||0,s.crash&&s.crash.t<1.75?1:0,1-Math.exp(-dt*(s.crash?7:4)));
@@ -198,7 +198,8 @@ const Scene3=(()=>{
    if(['sand','oasis','rock'].includes(zone(d)))for(let i=0;i<10;i++){const u=(now*.5+i*.1)%1;spark(-9+i*2+3*u,.4+.5*sin(i*3+now),-(d+6+i*3),1.9,[.93,.7,.42],.09)}}
   if(!opt.noHero)runnerDraw(s);
   const R=road(d),up=[sin(C.roll),cos(C.roll),0],hero=-(chase?d-14:d+16);
-  G3.render({theme:th,eye:C.eye,look:C.look,up,fov:fovY(C.fov),d,time:now,...R,inside:inside(),indoor:opt.cam?(Stage3.insides.some(([a,b])=>d>a&&d<b)?1:0):lensState.in||0,lo,hi,sc:opt.sc??(chase?d-12:d+17),cx:0,sr:chase?30:34,yaw:Math.atan(R.base[1])+(chase?0:0),blur:opt.blur??(.02+.1*s.turbo+.03*smooth((s.speed-13)/6))*(mode==='run'?1:0),hit:s.hit*.7+(s.crash?.5*(1-smooth(s.crash.t/.7)):0),fade:opt.fade??(s.fall?1-.9*smooth((s.fall.t-.55)/.5):mode==='ending'&&stage.i===20?1+12*smooth((s.end-2.9)/.45):1)});
+  const grove=['sand','sea','bridge','tunnel','under','cave','port'].includes(zone(d))?0:1;C.grove=C.grove==null?grove:mix(C.grove,grove,.03);
+  G3.render({theme:{...th,look:[th.look[0],th.look[1]*C.grove,th.look[2]*(['sand','rock'].includes(zone(d))?.35:1),0]},eye:C.eye,look:C.look,up,fov:fovY(C.fov),d,time:now,...R,inside:inside(),indoor:opt.cam?(Stage3.insides.some(([a,b])=>d>a&&d<b)?1:0):lensState.in||0,lo,hi,sc:opt.sc??(chase?d-12:d+17),cx:0,sr:chase?30:34,yaw:Math.atan(R.base[1])+(chase?0:0),blur:opt.blur??(.085*smooth((s.speed-5)/7)+.1*s.turbo)*(mode==='run'?1:0),hit:s.hit*.7+(s.crash?.5*(1-smooth(s.crash.t/.7)):0),fade:opt.fade??(s.fall?1-.9*smooth((s.fall.t-.55)/.5):mode==='ending'&&stage.i===20?1+12*smooth((s.end-2.9)/.45):1)});
   return true
  }
  const fovY=f=>{const r=innerWidth/innerHeight;return r>=1.5?f:r>=.9?f*mix(1.12,1,(r-.9)/.6):f};

@@ -71,7 +71,7 @@
 @keyframes readyglow{to{filter:drop-shadow(0 0 9px var(--hue))}}
 #guard{position:static;background:none;padding:0;color:#fff}
 @media(pointer:coarse){#hud #touch kbd{display:none}}
-#hud #prompt{bottom:15%;background:#06194bdb;border:0;border-radius:0;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);padding:.34em 1.5em .2em;font-size:clamp(19px,3.9vh,34px);font-weight:900;gap:.45em}
+#hud #prompt{bottom:auto;top:15.5%;background:#06194bdb;border:0;border-radius:0;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);padding:.3em 1.4em .18em;font-size:clamp(17px,3.3vh,29px);font-weight:900;gap:.45em}
 #hud #prompt.jump{background:#0b6fe4e6}#hud #prompt.slide{background:#e0871ae6}#hud #prompt.left,#hud #prompt.right{background:#d61030e6}
 #stageCard{position:absolute;right:0;bottom:16%;padding:clamp(10px,2.4vh,22px) clamp(20px,4vw,64px) clamp(8px,2vh,18px);background:linear-gradient(90deg,transparent,#04164ce8 22%);border-right:8px solid #ff2a41;text-align:right;animation:card .5s cubic-bezier(.2,1,.3,1)}
 #stageCard small,#stageCard span{display:block;font-size:clamp(15px,2.7vh,23px);color:#ffd94a}#stageCard span{color:#cfe4ff}
@@ -88,7 +88,7 @@
  #map{background:linear-gradient(0deg,#010b2efa 42%,#010b2eb0 66%,transparent 84%)}
  #atlasLayout{grid-template-columns:1fr;grid-template-rows:1fr auto;height:88vh;gap:2vh}#route{order:2;height:34vh}#map article{order:1}
  #map article #landscape{width:42%;top:0}#chapter{font-size:30px}
- #hud #prompt{bottom:22%}#stageCard{bottom:24%}
+ #hud #prompt{top:17%}#stageCard{bottom:24%}
 }
 @media(max-height:540px) and (orientation:landscape){
  #menu h1{font-size:min(9vw,17vh)}#menu .location{font-size:4.2vh;margin-bottom:.5em}#navTip{margin-top:.5em}#mainNav{gap:4px}#mainNav button{height:10vh;font-size:5vh}

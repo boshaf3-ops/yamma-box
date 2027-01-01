@@ -201,10 +201,12 @@ const payloads=[[0,-2.57,'bag',.73],[.84,1.84,'drum',1.22],[1.91,0,'box',1.35],[
 function garbageStep(s,dt){
  let at=dispatch[stage.i];if(!at||s.d<at||s.sent)return false;
  if(!s.truck){s.truck={t:-.89,loaded:0,items:[]};sfx('diesel',.57,.9)}
- let a=s.truck,p=a.t;a.t+=dt;
+ let a=s.truck,p=a.t;
+ // A sprinting runner covers the cleared stretch early, so the lorry stops throwing and pulls away before the next hazard.
+ const spent=s.d>at+86;a.t+=dt*(spent&&a.t<5.96&&a.items.every(m=>m.used)?3:1);
  if(p<2.79&&a.t>=2.79)sfx('diesel',.48,1.04);
  if(p<6.04&&a.t>=6.04)sfx('pass',.4,.88,.48);
- while(a.loaded<6&&a.t>=payloads[a.loaded][0]){
+ while(a.loaded<6&&!spent&&a.t>=payloads[a.loaded][0]){
   let [t,x,type,r]=payloads[a.loaded++];a.items.push({t,x,type,r});sfx('air',.27,.85+r*.19,x*.26);
   sfx('switch',.24,.81)
  }

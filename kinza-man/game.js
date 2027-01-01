@@ -344,7 +344,7 @@ function announce(s){
  const key=big+'|'+small+tone;if(key!==lastSay){lastSay=key;const e=$('shout');e.className=tone;e.innerHTML='';if(big||small){const b=document.createElement('strong'),p=document.createElement('span');b.textContent=big;p.textContent=small;e.append(b,p)}e.hidden=!key.replace('|','')}
  let hint='',act='';
  if(mode==='run'&&!s.fall&&!s.crash&&!s.loss&&(stage.boss||stage.pos<4||practice)){
-  const q=s.truck?null:threat(s);
+  const q=s.truck&&s.truck.t<6?null:threat(s);
   if(s.truck&&s.truck.t<6){const v=s.truck.items.at(-1);act=!v?'':!v.x?'jump':v.x<0?'right':'left';hint=!v?'انتبه لشاحنة النظافة!':!v.x?'اقفز فوق الحمولة':v.x<0?'خذ اليمين':'خذ اليسار'}
   else if(q&&q.sec<(q.act==='dodge'?1.5:.95)){act=q.act==='dodge'?q.tip:q.act;hint={jump:'اقفز',slide:'انزلق',left:'خذ اليسار',right:'خذ اليمين'}[act]}
  }

@@ -146,7 +146,9 @@ function hazards(s,dt){
  for(const o of course){
   if(o.kind==='pit'){if(!o.used)overGap(s,o);if(s.fall)return true;continue}
   const k=KIT[o.type],gap=o.z-s.d;
-  if(o.woke){const a=o.t;o.t+=dt;
+  if(o.woke){const a=o.t;
+   // Keep every moving hazard on schedule when the runner speeds up or slows down, so the announced line stays safe.
+   const due=gap/Math.max(9,s.speed);o.t+=dt*(gap>1.5&&left(o)>.05?clamp(left(o)/due,.55,1.8):1);
    if(o.type==='drop')o.at.forEach((_,i)=>{const land=o.tta-.62+i*.17;if(a<land&&o.t>=land){sfx('land',.5,.6,o.at[i]*.2);if(Math.abs(gap)<16)s.jolt=.22;dustAt(o.at[i],o.z)}});
    if(o.type==='shot'){const land=Math.max(.35,o.tta-.5);if(a<land&&o.t>=land){sfx('clang',.34,.8);s.jolt=.2;dustAt(o.at[0],o.z)}}
   }else if(gap<95)wakeUp(o,s);
