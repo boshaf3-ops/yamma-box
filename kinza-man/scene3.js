@@ -14,10 +14,10 @@ const Scene3=(()=>{
  // Everybody on the street is a full character near the camera; far away, where a
  // person is a few pixels tall, a light stand-in is enough.
  const typeOf=(k,worker)=>worker?2:k<.3?1:k<.58?0:k<.68?4:3;
- let crowd=0,focus=0;
+ let crowd=0,focus=0,runnerZ=0;
  function person(x,y,z,ry,k,t,walk=0,reach=0,worker=false){
   const sw=sin(t*5.4)*walk,type=typeOf(k,worker);
-  if(Math.abs(z-focus)<46&&crowd<12){crowd++;People.stand(type,reach>2.7?'carry':reach>2?'wave':reach>.7?'front':'idle',x,y+Math.abs(sw)*.03,z,ry+sw*.06,walk,t,sw*.025+(reach>2&&reach<2.7?.02*sin(now*7):0),Math.abs(z+state.d)>9);return}
+  if(Math.abs(z-focus)<46&&crowd<12){crowd++;People.stand(type,reach>2.7?'carry':reach>2?'wave':reach>.7?'front':'idle',x,y+Math.abs(sw)*.03,z,ry+sw*.06,walk,t,sw*.025+(reach>2&&reach<2.7?.02*sin(now*7):0),Math.abs(z-runnerZ)>9);return}
   const m=rot(x,y,z,0,ry,0);
   if(worker){P('worker',m);for(const s of [-1,1])P('leg',bone(m,s*.1,.86,0,sw*.6*s))}
   else if(type!==3){P('man',bone(m,0,Math.abs(sw)*.02,0,0,0,sw*.03),tint(0xcbc8c0));P('ghutra',m,type===0?tint(0xffffff):tint(0xd8433f))}
@@ -208,7 +208,7 @@ const Scene3=(()=>{
    if(o.struck&&o.hitX==null)o.hitX=s.x;draw[o.type](o,-o.z)}
   if(opt.film){}else if(chase&&mode==='ending')bossEnd(s,s.end);else if(chase){boss(s,now);if(mode==='run')lanesAhead(s)}
   if(!opt.film){truck(s);cans(s)}
-  focus=chase?-d:-d-14;crowd=0;
+  focus=chase?-d:-d-14;runnerZ=-d;crowd=0;
   if(PLACES[stage.i]&&!opt.still&&d>L-170)shop(s,opt);
   for(const a of Stage3.actors){if(a.z<d-10||a.z>d+85)continue;if(a.camel)camel(a.x,-a.z,a.ry,now+a.p,.12);else{const near=a.z-d<30;person(a.x,.16,-a.z,near?Math.atan2(a.x-s.x,-(a.z-d)*-1)+PI*0+PI:a.ry,a.k,now*.6+a.p,.12,near&&a.p>4?2.5+.35*sin(now*7+a.p):0)}}
   if(stage.i===19)for(let z=Math.floor(d/18)*18;z<d+150;z+=18)for(const q of [-1,1])P('lantern',at3(q*4.1,0,-z));
