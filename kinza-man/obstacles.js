@@ -24,6 +24,13 @@ const KIT={
  balls:{act:'jump',wake:3,soft:1,boxes:o=>o.at.map((x,i)=>[x+.5*sin(o.t*1.6+i),ballY(o,i),ballY(o,i)+.5,.24,rollZ(o,4)+i*1.3,.24])},
  wreck:{act:'dodge',wake:5,back:1,boxes:o=>{const [x,y]=wreckAt(o);return [[x,y-.8,y+.8,.85,0,.8]]}},
  drop:{act:'dodge',wake:2.1,back:1,boxes:o=>o.at.map((x,i)=>[x,dropY(o,i),dropY(o,i)+1.45,.76,0,.74])},
+ // From the companies: rolling and carried bottles, guards, quad bikes from behind, presses.
+ roller:{act:'jump',wake:3.2,boxes:o=>[[o.x,0,.8,2.1,rollZ(o,5.6),.36]]},
+ heist:{act:'slide',wake:3.2,boxes:o=>{const x=slideX(o,1.15);return [[x,1.16,2,2.1,0,.3],[x-2.5,0,1.8,.24,0,.24],[x+2.5,0,1.8,.24,0,.24]]}},
+ guard:{act:'dodge',boxes:o=>o.at.map(x=>[x,0,1.8,.98,0,.3])},
+ bike:{act:'dodge',wake:3,back:1,boxes:o=>[[o.x,0,1.4,.72,bikeZ(o),1]]},
+ press:{act:'dodge',wake:2.6,back:1,boxes:o=>o.at.map((x,i)=>[x,pressY(o,i),9,.78,0,.68])},
+ bin:{act:'dodge',soft:2,boxes:o=>o.at.map(x=>[x,0,.95,.42,0,.38])},
  shot:{act:'dodge',wake:1.9,back:1,boxes:o=>o.at.map(x=>[x,shotY(o),shotY(o)+1.2,.66,0,.6])}
 };
 const left=o=>o.tta-o.t;
@@ -34,33 +41,36 @@ const backX=o=>o.side*(o.woke?mix(2.95,7.4,smooth((left(o)-.35)/1.2)):7.4);
 const ballY=(o,i)=>.3+.62*Math.abs(sin(o.t*3.3+i*1.2));
 const wreckAt=o=>{const a=(o.woke?cos(1.75*left(o)):.2)*o.side*.56;return [6.6*sin(a),7.75-6.75*cos(a)]};
 const dropY=(o,i)=>{if(!o.woke)return 9;const t=o.t-(i*.17);const land=o.tta-.62;return t>=land?0:clamp(9*(1-((t-land+.62)/.62)**2),0,9)};
+const bikeZ=o=>o.woke?-32*left(o):-90;
+const pressY=(o,i)=>{if(!o.woke)return 3.1;const u=(o.t*1.15+i*.32)%1,land=o.tta-.5;return o.t>land?0:u<.16?3.1*(1-(u/.16)**2):u<.4?0:3.1*smooth((u-.4)/.5)};
 const shotY=o=>{if(!o.woke)return 6;const u=clamp(o.t/Math.max(.35,o.tta-.5));return u>=1?0:4.6*sin(PI*Math.min(1,u*.86+.14))};
 // What belongs where. Repeats raise the odds.
 const cast={
- city:'cross reverse hurdle carpet jersey karak pit edge oncoming trailer crates cross',
- home:'carpet sofa karak barrels hurdle shutter edge crates reverse pit',
- lawn:'karak hurdle sand pipe balls edge pit balls stalls',
- coast:'barrels karak pipe pit crates oncoming hurdle edge balls',
- gate:'stalls carpet cross shutter pit karak jersey trailer',
- banks:'cross oncoming trailer drop wreck jersey pit reverse pipe',
- metro:'oncoming cross wreck drop trailer jersey pit hurdle reverse pipe',
- tunnel:'oncoming jersey pipe barrels hurdle pit oncoming',
- bridge:'pipe wreck drop pit edge jersey barrels oncoming pipe',
- port:'drop wreck barrels crates shutter pit edge pipe drop',
- sand:'camel boulder sand pit edge barrels camel hurdle',
- rock:'boulder sand camel pit edge pipe boulder',
- souk:'carpet sofa karak stalls crates shutter carpet barrels',
- pitch:'balls hurdle hurdle sofa pipe balls jersey barrels',
- under:'pipe jersey pit shutter barrels hurdle edge',
- oasis:'camel karak sand boulder pit edge hurdle stalls',
- cave:'boulder pit edge pipe hurdle boulder barrels',
- kuwait:'cross oncoming karak trailer pit drop hurdle edge wreck',
- room:'sofa carpet hurdle karak crates',
+ city:'cross reverse hurdle carpet guard karak pit edge oncoming trailer crates bin roller heist',
+ home:'carpet sofa karak roller hurdle shutter edge bin reverse pit guard',
+ lawn:'karak hurdle roller pipe balls edge pit bin stalls guard',
+ coast:'barrels karak pipe pit guard oncoming hurdle edge roller bin heist',
+ gate:'stalls carpet cross shutter pit heist jersey trailer guard',
+ banks:'cross oncoming trailer drop wreck guard pit reverse heist roller',
+ metro:'oncoming cross wreck drop trailer roller pit guard bike pipe heist',
+ tunnel:'oncoming jersey pipe roller hurdle pit guard',
+ bridge:'pipe wreck drop pit edge guard roller oncoming heist',
+ port:'drop wreck barrels guard shutter pit edge pipe roller bin',
+ sand:'bike camel boulder bike sand pit edge bike roller hurdle',
+ rock:'boulder sand bike pit edge pipe boulder roller',
+ souk:'carpet sofa heist stalls guard shutter bin roller karak',
+ pitch:'balls hurdle guard heist pipe balls roller hurdle',
+ under:'pipe guard pit shutter roller hurdle edge heist',
+ oasis:'camel bike sand boulder pit edge bike stalls guard',
+ cave:'boulder pit edge pipe hurdle boulder roller',
+ kuwait:'cross oncoming heist trailer pit drop guard edge wreck roller bin',
+ room:'sofa carpet hurdle heist bin',
+ plant:'press roller guard heist press pit pipe drop press hurdle edge',
  sea:'pit'
 };
-const chaseCast={can:'hurdle shot pit edge jersey',truck:'shot hurdle shot pit edge',drone:'shot shot hurdle pit edge',ice:'shot hurdle edge shot pit',engine:'shot hurdle pit shot jersey edge'};
+const chaseCast={bottle:'shot hurdle pit shot jersey edge',car:'hurdle shot pit jersey shot edge',can:'hurdle shot pit edge jersey',truck:'shot hurdle shot pit edge',drone:'shot shot hurdle pit edge',ice:'shot hurdle edge shot pit',engine:'shot hurdle pit shot jersey edge'};
 // Opening stage is laid out by hand so that it teaches one idea at a time.
-const firstRun='hurdle hurdle crates pipe cross jersey carpet pit karak hurdle sofa pipe balls edge barrels hurdle pit trailer oncoming stalls shutter wreck jersey cross';
+const firstRun='hurdle hurdle crates pipe bin jersey carpet pit guard hurdle sofa pipe roller edge cross hurdle heist pit karak trailer oncoming stalls shutter bin roller cross';
 // Majlis corridors: the street runs straight through the house.
 function indoorRuns(){
  if(stage.boss)return [];
@@ -80,14 +90,15 @@ function coursePlan(){
   let i=b.findIndex(t=>!recent.includes(t));if(i<0)i=0;return b.splice(i,1)[0]};
  const busy=z=>at&&z>at-22&&z<at+122;
  let z=boss?46:40,n=0;
- const end=L-(sea?20:38);
+ const end=L-(sea?24:PLACES[stage.i]?.[4]?48:40);
  while(z<end){
   if(busy(z)){z+=6;continue}
   // Nothing wide or wheeled fits near a doorway, and pits never open indoors.
   const near=halls.some(([a,b])=>Math.abs(z-a)<11||Math.abs(z-b)<11),room=indoors(z);
   if(near){z+=6;continue}
   let type=sea?'pit':script&&n<script.length?script[n]:n||boss?draw(place(z)):'hurdle';n++;
-  if(room&&!cast.room.includes(type))type=pick1(['sofa','carpet','hurdle']);
+  if(room&&!cast.room.split(' ').includes(type))type=pick1(['sofa','carpet','hurdle']);
+  if(type==='bike'&&[10,20,30].some(v=>['tunnel','under','cave'].includes(zone(z-v))))type='guard';
   // Nobody can slide while riding, so low bars stay out of those stretches.
   const ride=[-14,0,14].some(v=>journeyRide(stage.i,z+v));
   if(ride&&KIT[type]?.act==='slide')type=rnd()<.5?'hurdle':'crates';
@@ -99,11 +110,15 @@ function coursePlan(){
    o.w=sea?9:full?8.66:5.1;o.x=full?0:side*1.75;o.span=sea?4+1.15*rnd():full?mix(3.5,5.5,clamp(hard*.7+rnd()*.4)):6.4;line=full?0:-side*2.5
   }else if(type==='hurdle'||type==='jersey'){
    const open=n>3&&rnd()<.5?Math.floor(rnd()*3):-1;o.at=lanes.filter((_,i)=>i!==open);line=open<0?0:lanes[open]
-  }else if(type==='crates'||type==='stalls'||type==='drop'||type==='shot'){
+  }else if(['crates','stalls','drop','shot','guard','press'].includes(type)){
    const open=Math.floor(rnd()*3);o.at=lanes.filter((_,i)=>i!==open);if(type==='shot'&&rnd()<.4)o.at=[o.at[0]];line=lanes[open]
   }else if(type==='barrels'||type==='balls'){
    const open=Math.floor(rnd()*3);o.at=lanes.filter((_,i)=>i!==open);line=lanes[open]
   }else if(type==='sand'||type==='boulder'||type==='oncoming'){o.x=side*(type==='sand'?1.2:1.35);line=-side*2.1}
+  else if(type==='roller'){o.x=side*1.75;line=-side*2.75;o.red=rnd()<.5}
+  else if(type==='heist')o.red=rnd()<.5;
+  else if(type==='bike'){o.x=side*1.45;line=-side*2.3;o.red=rnd()<.5}
+  else if(type==='bin'){const at=Math.floor(rnd()*3);o.at=[lanes[at]];line=lanes[at?0:2]}
   else if(type==='wreck'||type==='reverse')line=-side*2.5;
   else if(['sofa','karak','camel','cross'].includes(type)){o.x=side*(type==='cross'?1.9:1.7);line=-side*2.75}
   o.line=line;course.push(o);
@@ -115,7 +130,7 @@ function coursePlan(){
   z+=gap
  }
  knots.push([L+20,0]);
- for(let z=8,i=1;z<L-12;z+=stage.boss?4.6:2.9){
+ for(let z=8,i=1;z<L-16;z+=stage.boss?4.6:2.9){
   // Cans come in trails with a breath between them.
   if(!boss&&!sea&&Math.floor(z/2.9)%9>6)continue;
   while(knots[i][0]<z)i++;
@@ -138,6 +153,8 @@ const wakeUp=(o,s)=>{
  if(o.type==='reverse')for(let i=0;i<3;i++)fx(1180,1180,.11,.03,'square',i*.26);
  if(o.type==='shutter')sfx('door',.34,.8);
  if(o.type==='boulder'||o.type==='barrels')sfx('drum',.5,o.type==='boulder'?.6:1.1,o.x*.2);
+ if(o.type==='roller')sfx('drum',.42,1.5,o.x*.2);if(o.type==='heist')sfx('tin',.3,.6);if(o.type==='press')sfx('switch',.4,.6);
+ if(o.type==='bike'){sfx('diesel',.5,1.7,o.x*.2);fx(980,980,.12,.05,'square');fx(980,980,.12,.05,'square',.2)}
  if(o.type==='shot')sfx('air',.4,.8);if(o.type==='drop')sfx('switch',.4,.7)
 };
 // Returns true when the runner was knocked over.
@@ -150,6 +167,7 @@ function hazards(s,dt){
    // Keep every moving hazard on schedule when the runner speeds up or slows down, so the announced line stays safe.
    const due=gap/Math.max(9,s.speed);o.t+=dt*(gap>1.5&&left(o)>.05?clamp(left(o)/due,.55,1.8):1);
    if(o.type==='drop')o.at.forEach((_,i)=>{const land=o.tta-.62+i*.17;if(a<land&&o.t>=land){sfx('land',.5,.6,o.at[i]*.2);if(Math.abs(gap)<16)s.jolt=.22;dustAt(o.at[i],o.z)}});
+   if(o.type==='press'){const u=x=>(x*1.15)%1;if(Math.abs(gap)<26&&u(o.t)<u(a)){sfx('clang',.3,.55);s.jolt=Math.max(s.jolt||0,.08);o.at.forEach(x=>dustAt(x,o.z))}}
    if(o.type==='shot'){const land=Math.max(.35,o.tta-.5);if(a<land&&o.t>=land){sfx('clang',.34,.8);s.jolt=.2;dustAt(o.at[0],o.z)}}
   }else if(gap<95)wakeUp(o,s);
   if(o.used||gap>62||gap<-14)continue;
@@ -158,6 +176,7 @@ function hazards(s,dt){
    if(skin===6&&s.power&&s.j>1.5||s.immune)continue;
    o.used=1;
    if(s.protect>0){s.protect=s.power=0;o.gone=1;s.immune=.6;burst(s.x,1,s.d,false);fx(812,193,.24);sfx('warp',.4);return false}
+   if(k.soft===2){s.bin=3.8;o.gone=1;s.jolt=.25;sfx('clang',.5,1.4);return false}
    if(k.soft){s.hit=.62;s.slow=.5;s.jolt=.25;o.kicked=1;sfx('smack',.42,1.3);burst(s.x,.4,s.d,false);return false}
    o.struck=1;o.back=k.back||k.act==='slide';knock(s,o);return true
   }
@@ -197,7 +216,7 @@ function threat(s){
   const sec=gap/Math.max(9,s.speed);if(sec>1.9||best&&best.sec<sec)continue;
   let act,tip='';
   if(o.kind==='pit'){if(Math.abs(s.x-o.x)>o.w/2+.1)continue;act=o.type==='pit'?'jump':'dodge'}
-  else{const k=KIT[o.type];act=k.act;if(o.at?.length<3&&!o.at.some(x=>Math.abs(x-s.x)<1.75))continue;if(act==='dodge'&&!o.at&&Math.sign(s.x-o.line)*o.line>=0&&Math.abs(s.x)>.9&&Math.sign(s.x)===Math.sign(o.line))continue}
+  else{const k=KIT[o.type];act=k.act;if(o.at?.length<3&&!o.at.some(x=>Math.abs(x-s.x)<1.75))continue;if((act==='dodge'||o.type==='roller')&&!o.at&&Math.sign(s.x-o.line)*o.line>=0&&Math.abs(s.x)>.9&&Math.sign(s.x)===Math.sign(o.line))continue}
   if(act==='dodge')tip=o.line-s.x>0?'right':'left';
   best={o,sec,act,tip}
  }

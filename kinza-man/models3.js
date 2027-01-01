@@ -44,6 +44,7 @@ function buildTextures(){
  G3.layer(23,cvs(q=>{rect(q,0,0,S,S,'#0d7f96');const r=R(31);q.globalAlpha=.5;for(let i=0;i<900;i++){const x=r()*S,y=r()*S,w=20+r()*90;q.strokeStyle=i%3?'#2fb3c4':'#075e79';q.lineWidth=2+r()*4;for(const dx of [-S,0,S]){q.beginPath();q.moveTo(x+dx,y);q.quadraticCurveTo(x+dx+w/2,y-8-r()*8,x+dx+w,y);q.stroke()}}q.globalAlpha=1;grain(q,10,30)}));
  G3.layer(24,cvs(q=>{rect(q,0,0,S,S,'#f5b31b');for(let i=-8;i<16;i++)path(q,[i*128,0,i*128+64,0,i*128+64+256,S/2,i*128+256,S/2],'#16181c');for(let i=-8;i<16;i++)path(q,[i*128,S/2,i*128+64,S/2,i*128+64+256,S,i*128+256,S],'#e9eef2');q.globalCompositeOperation='destination-over';q.globalCompositeOperation='source-over';grain(q,10,12)}));
  G3.layer(25,cvs(q=>{rect(q,0,0,S,S,'#cf2030');for(let i=-8;i<16;i++)path(q,[i*128,0,i*128+64,0,i*128+64+512,S,i*128+512,S],'#f6f4ef');grain(q,10,16)}))
+ rivalTextures();peopleTextures()
 }
 const SHOP=i=>{const u=i%2*.5,v=1-(i>>1)*.125;return [u,v-.125,u+.5,v]},FLAG=i=>{const u=i%2*.5,v=1-(i>>1)*.25;return [u,v-.25,u+.5,v]};
 (M=>{if(!G3.ok)return;

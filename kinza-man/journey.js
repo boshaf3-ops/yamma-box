@@ -1,6 +1,6 @@
 'use strict';
 // The itinerary is independent of existing stage IDs and costume unlocks.
-const stops=[[248,157],[239,153],[216,154],[162,168],[94,192],[90,188],[207,194],[291,201],[296,210],[309,211],[366,230],[439,240],[446,235],[506,308],[556,307],[560,296],[501,271],[154,67],[147,64],[141,74],[94,192]];
+const stops=[[248,157],[239,153],[216,154],[162,168],[94,192],[90,188],[291,201],[296,210],[309,211],[366,230],[439,240],[446,235],[506,308],[556,307],[560,296],[154,67],[147,64],[141,74],[190,212],[140,214],[94,192]];
 function atlas(c,x,y,w,h,index,to=index,u=0,t=0){
  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);
  rect(c,0,0,w,h,grad(c,0,0,w,h,'#031b3c','#054a66','#082246'));
@@ -21,7 +21,7 @@ function atlas(c,x,y,w,h,index,to=index,u=0,t=0){
   c.setLineDash(dash);c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);
   c.strokeStyle=col;c.lineWidth=2.55;c.stroke();c.setLineDash([])
  };
- for(let i=1;i<stops.length;i++)draw(i-1,i,i<=index?'#6aebd2':'#a1d9fa72',i===17?[3,9]:[5,4]);
+ for(let i=1;i<stops.length;i++)draw(i-1,i,i<=index?'#6aebd2':'#a1d9fa72',i===15?[3,9]:[5,4]);
  for(let i=0;i<stops.length;i++){let [x,y]=stops[i];dot(c,x,y,3.7,3.7,'#092433');dot(c,x,y,2.65,2.65,i<=index?'#9effde':'#84afce')}
  let [X,Y]=stops[index],[A,B]=stops[to],vx=mix(X,A,u),vy=mix(Y,B,u);
  path(c,[X,Y,vx,vy],null,'#ffce53',3.4);
@@ -37,10 +37,10 @@ function atlas(c,x,y,w,h,index,to=index,u=0,t=0){
 function routeCard(t){
  let c=display,i=stage.pos,j=Math.min(i+1,chapters.length-1),u=smooth((t-.7)/1.77);
  rect(c,0,0,W,H,grad(c,0,0,W,H,'#04122b','#062641','#03091d'));
- let w=Math.min(W*.968,H*1.46),h=w*.575,x=(W-w)*.5,y=(H-h)*.5;
+ let w=Math.min(W*.968,H*1.22),h=w*.575,x=(W-w)*.5,y=(H-h)*.5;
  atlas(c,x,y,w,h,i,j,u,t);
  label(c,stage.country+'   ·   '+stage.title,W*.5,y-H*.065,Math.min(H*.043,W*.051),'#a4efff','Arab');
- label(c,i===j?'اكتملت رحلة الخليج':('المحطة الياية   •   '+chapters[j].title),W*.5,y+h+H*.062,Math.min(H*.048,W*.055),'#ffdd77','Arab');
+ label(c,i===j?'رجعت كينزا لكل الخليج':('اللي بعده   •   '+chapters[j].title),W*.5,y+h+H*.062,Math.min(H*.048,W*.055),'#ffdd77','Arab');
  say('')
 }
 function updateChart(i){
@@ -49,21 +49,4 @@ function updateChart(i){
 }
 function journeyRide(id,d){
  return id===1&&d>127&&d<244||id===15&&d>311&&d<431
-}
-function joinRoute(){
- const extra=[
- ['السعودية','درب الأحساء',2,756,'من واحة النخيل إلى سلوى. انتبه للشاحنة والحمولة قبل منفذ قطر.','oasis oasis home sand rock sand'],
- ['قطر والإمارات','العبور البحري',5,495,'اقفز بين المنصات العائمة. اتبع الأسهم الذهبية وعبر البحر إلى دبي.','sea sea sea sea sea sea'],
- ['عُمان والكويت','بوابة مسقط',6,544,'طاقة غريبة عند الميناء. اقطع الممر وادخل البوابة صوب الكويت.','oasis port cave tunnel under port']
- ];
- extra.forEach(([country,title,skyID,len,brief,z],j)=>chapters.push({country,title,skyID,len,brief,zones:z.split(' '),i:18+j,rescue:0,boss:''}));
- chapters[7].rescue=6;chapters[10].rescue=3;chapters[16].rescue=4;
- chapters[0].brief='محد يرد على اتصالات أبلو. ارجع للبرادة عبر الفريج، وانتبه للتقاطعات وشاحنة النظافة.';
- chapters[2].brief='العمال يصلّحون جزء من الجسر. اصعد منصّة الصيانة وانزلق تحت أسياخ الحديد.';
- chapters[6].brief='البوابة ودّتك إلى أبراج الكويت. اتبع إشارة آخر رفيق باتجاه برج التحرير.';
- chapters[15].brief='من رصيف المارينا للدراجة على الجسر. كمّل على رجولك باتجاه الأبراج.';
- chapters[16].brief='إشارة ثانية بين ناطحات السحاب. دور الماكينة عند برج خليفة.';
- chapters[1].brief='خذ الدراجة بين الأبراج وانط فيها فوق الحفر. رفيقك ينتظرك عند المرفأ.';
- const plan=[0,1,2,3,4,5,18,9,10,11,19,15,16,12,13,14,20,6,7,8,17];
- chapters.splice(0,chapters.length,...plan.map((id,pos)=>Object.assign(chapters[id],{pos})))
 }

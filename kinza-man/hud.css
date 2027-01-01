@@ -1,0 +1,39 @@
+/* In-race display: cans top left, clock top centre, lives bottom left, powers bottom right. */
+#hud{--hue:#ffd94a;--edge:max(2.4vw,env(safe-area-inset-left));--top:max(3.2vh,env(safe-area-inset-top))}
+#hud .stats{position:absolute;top:var(--top);left:var(--edge);right:auto;height:auto;display:flex;align-items:center;gap:clamp(8px,1vw,15px);padding:0;direction:ltr}
+#hud .can{transform:rotate(14deg) scale(clamp(1.1,1.35,1.5));margin:0 4px}
+#hud .stats strong{font:italic clamp(28px,5.6vh,46px)/1 Race;color:#fff;letter-spacing:-.01em}
+#hud #countAll{font:italic clamp(13px,2.3vh,19px)/1 Race;color:#cfe4ff;align-self:flex-end;padding-bottom:.35em}
+#heroTag{position:absolute;top:calc(var(--top) + clamp(44px,8vh,66px));left:var(--edge);display:flex;align-items:center;gap:.55em;direction:rtl;padding:.28em .8em .2em 1.5em;background:linear-gradient(90deg,#04164ce0 60%,#04164c00);border-left:5px solid var(--hue);font-size:clamp(14px,2.35vh,20px);font-weight:900;color:#fff;white-space:nowrap}
+#heroTag b{display:grid;color:var(--hue)}#heroTag b svg{width:1.35em;height:1.35em}
+#heroTag small{font-size:.82em;font-weight:700;color:#cfe4ff}
+#hud .progress{position:absolute;top:var(--top);left:50%;right:auto;transform:translateX(-50%);width:clamp(210px,31vw,430px);max-width:none;display:block;text-align:center}
+#hud #timeLeft{display:block;font:italic clamp(34px,7.4vh,62px)/.95 Race;color:#fff;-webkit-text-stroke:0;letter-spacing:-.01em}
+#hud #timeLeft.low{color:#ff6d55;animation:lowtime .5s infinite alternate}
+@keyframes lowtime{to{transform:scale(1.09)}}
+#track{position:relative;height:clamp(18px,3.1vh,26px);margin-top:clamp(6px,1.2vh,11px);direction:ltr}
+#hud .rail{position:absolute;inset:42% 0 auto;height:clamp(6px,1vh,9px);border:0;border-radius:0;background:#04164cd9;box-shadow:0 0 0 2px #ffffffd9;transform:skewX(-18deg);overflow:hidden}
+#hud #distance{height:100%;background:var(--hue)}
+#runner,#chaser{position:absolute;top:50%;transform:translate(-50%,-50%);color:var(--hue);line-height:0;filter:drop-shadow(0 0 2px #001) drop-shadow(0 1px 2px #001)}
+#runner svg{width:clamp(25px,4.3vh,36px);height:auto}#chaser{color:#ff2a41}#chaser svg{width:clamp(20px,3.5vh,29px);height:auto}
+#flag{position:absolute;right:-12px;top:-28%;width:clamp(17px,2.9vh,25px);color:#fff;line-height:0}#flag svg{width:100%;height:auto}
+#hud .roadLabel{display:flex;justify-content:space-between;direction:rtl;margin-top:2px;font-size:clamp(13px,2.15vh,18px);font-weight:900;color:#fff}
+#hud #meters{font:italic clamp(12px,1.95vh,16px)/1.5 Race;direction:ltr}
+#hud #lives{position:absolute;left:var(--edge);bottom:max(3.5%,env(safe-area-inset-bottom));display:flex;align-items:center;gap:clamp(4px,.6vw,9px);direction:ltr;border:0;padding:0;color:var(--hue);filter:drop-shadow(0 1px 1px #001) drop-shadow(0 0 4px #0009)}
+#hud #lives svg{width:clamp(28px,5.6vh,46px);height:auto}#hud #lives .lost{color:#0a1b46;opacity:.72}
+#hud #lives strong{font:italic clamp(24px,4.8vh,40px)/1 Race;color:#fff;margin-left:.25em}
+#hud #prompt.danger{background:#d61030f0;animation:danger .28s infinite alternate}#hud #prompt.silly{background:#8a2bd8e8}
+@keyframes danger{to{transform:translateX(-50%) scale(1.07)}}
+/* Map: the seven rounds as headings */
+#route .act{flex:none;display:flex;align-items:baseline;gap:.6em;margin:.75em 0 .25em;padding:.2em .7em .1em;border-right:5px solid var(--hue,#ffd94a);font-size:clamp(16px,2.5vh,23px);font-weight:900;color:#fff}
+#route .act:first-child{margin-top:0}#route .act b{color:var(--hue,#ffd94a)}#route .act span{color:#dcebff;font-weight:700}#route .act i{font-style:normal;margin-right:auto;font-size:.82em;color:#9fc7f5}
+@media(max-aspect-ratio:1/1){
+ #hud .progress{top:calc(var(--top) + 50px);width:min(64vw,360px)}
+ #hud #timeLeft{font-size:clamp(34px,5.2vh,52px)}
+ #heroTag{top:calc(var(--top) + 50px);padding-left:.7em;background:none;flex-direction:column;align-items:flex-start;gap:.1em;border:0}#heroTag span,#heroTag small{display:none}#heroTag b svg{width:30px;height:30px}
+ #hud .stats strong{font-size:30px}
+ #hud #lives svg{width:30px}#hud #lives strong{font-size:26px}
+ #hud #prompt{top:calc(var(--top) + 172px)}
+}
+@media(max-height:540px) and (orientation:landscape){#heroTag{top:calc(var(--top) + 40px)}#heroTag small{display:none}#hud #prompt{top:31%;bottom:auto}}
+@media(min-aspect-ratio:1/1) and (min-height:541px){#hud #prompt{top:21%}}

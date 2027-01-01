@@ -103,6 +103,8 @@ float shade(vec3 n){vec4 q=uLight*vec4(vW+n*.05,1.);vec3 s=q.xyz*.5+.5;if(s.x<.0
 void main(){
  vec4 t=vec4(1.);float lay=floor(vM.x+.5);bool tex=vM.x>-.5;
  if(tex){t=texture(uTex,vec3(vU,lay));if(lay>13.5&&lay<15.5){float a=(t.a-.42)/max(fwidth(t.a),.0001)+.5;if(t.a<.3)discard;t.a=clamp(a,0.,1.);if(t.a<.1)discard;}}
+ // Glass keeps its rim and lets the middle through.
+ if(lay<-1.5){if(uDepth)discard;float k=abs(dot(normalize(vN),normalize(uEye-vB)));float q=smoothstep(.3,.92,1.-k)*.85+.05;if(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))>q)discard;}
  if(uDepth){o=vec4(1.);return;}
  vec3 V=normalize(uEye-vB);vec3 N=normalize(vN);if(dot(cross(dFdx(vB),dFdy(vB)),V)*dot(cross(dFdx(vB),dFdy(vB)),N)<0.)N=-N;
  float glo=vM.y>1.5?.1:vM.y;vec3 alb=vC*t.rgb;
@@ -120,7 +122,7 @@ void main(){
  float ao=clamp(.55+.45*vW.y*1.1,.55,1.);if(N.y>.7)ao=1.;
  vec3 hemi=mix(uGround,uAmb,N.y*.5+.5);
  vec3 inner=vec3(.62,.55,.46)*(.55+.45*N.y)+vec3(.35,.33,.3);
- vec3 amb=mix(hemi*ao,inner,vIn);
+ vec3 amb=mix(hemi*ao,inner*1.28,vIn);
  vec3 c=alb*(uSunC*df*sh+amb);
  if(leaf)c+=alb*uSunC*sh*pow(max(dot(-V,uSun),0.),3.)*.55*vec3(1.,1.1,.4);
  vec3 R=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.);
@@ -188,12 +190,12 @@ void main(){vec2 d=q-vec2(.5,.56);float r=dot(d,d);vec3 c=texture(a,q).rgb;
  const HVS=COMMON+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec4 aU;layout(location=3)in vec4 aC;layout(location=4)in vec3 aM;uniform vec4 r0,r1,r2;uniform mat4 uVP,uLight;uniform bool uDepth;out vec3 vW,vB,vN;out vec4 vU,vC;out vec3 vM;
 void main(){vec4 p=vec4(aP,1.);vW=vec3(dot(r0,p),dot(r1,p),dot(r2,p));vN=vec3(dot(r0.xyz,aN),dot(r1.xyz,aN),dot(r2.xyz,aN));vU=aU;vC=aC;vM=aM;vB=bend(vW);gl_Position=uDepth?uLight*vec4(vW,1.):uVP*vec4(vB,1.);}`;
  const HFS=COMMON+SKY+`in vec3 vW,vB,vN;in vec4 vU,vC;in vec3 vM;out vec4 o;uniform sampler2D uSuit;uniform sampler2DShadow uSh;uniform mat4 uLight;uniform vec3 uEye,uAmb,uGlow;uniform bool uDepth;uniform vec2 uShP;uniform float uGhost,uFog,uInside;
-float shade(){vec4 q=uLight*vec4(vW+normalize(vN)*.035,1.);vec3 s=q.xyz*.5+.5;float a=0.;for(int i=0;i<4;i++)a+=texture(uSh,vec3(s.xy+uShP.x*(vec2(i&1,i>>1)*1.6-.8),s.z-.0008));return a*.25;}
+float shade(){vec4 q=uLight*vec4(vW+normalize(vN)*.035,1.);vec3 s=q.xyz*.5+.5;float a=0.;for(int i=0;i<4;i++)a+=texture(uSh,vec3(s.xy+uShP.x*(vec2(i&1,i>>1)*1.6-.8),s.z-.0011));return a*.25;}
 void main(){if(uGhost>.01){if(fract(dot(floor(gl_FragCoord.xy),vec2(.5,.25)))<uGhost*.6)discard;}if(uDepth){o=vec4(1.);return;}
  vec3 N=normalize(vN),V=normalize(uEye-vB);vec3 a=vC.rgb;float g=vM.y;
  if(vM.x>.5){vec3 f=texture(uSuit,vU.xy).rgb,b=texture(uSuit,vU.zw).rgb;a=mix(b,f,vC.a);a=pow(a,vec3(2.2))*1.12;float l=dot(a,vec3(.333));g=.82;}
  float sh=shade()*(1.-uInside);float nl=dot(N,uSun);float df=max(nl,0.)*.86+.14*max(nl*.5+.5,0.);
- vec3 amb=mix(mix(uGround,uAmb,N.y*.5+.5)*.9,vec3(.7,.64,.58),uInside);if(vM.x>.5)amb=max(amb,vec3(.66,.8,1.2));
+ vec3 amb=mix(mix(uGround,uAmb,N.y*.5+.5)*.9,vec3(1.02,.95,.86)*(.72+.36*N.y),uInside);if(vM.x>.5)amb=max(amb,vec3(.66,.8,1.2));
  vec3 c=a*(uSunC*df*sh+amb);vec3 R=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.);float fr=pow(1.-nv,4.);
  vec3 e=mix(env(R),vec3(.8,.72,.6)*(.4+.6*max(R.y,0.)),uInside);
  c+=e*(.055+.5*fr)*g*(vM.x>.5?vec3(.75,.85,1.):vec3(1.));
@@ -202,7 +204,7 @@ void main(){if(uGhost>.01){if(fract(dot(floor(gl_FragCoord.xy),vec2(.5,.25)))<uG
  float f=1.-exp(-pow(length(uEye-vB)*uFog,1.6));c=mix(c,uHor,f);if(!(c.r>=0.&&c.g>=0.&&c.b>=0.))c=a*.5;o=vec4(min(c,40.),1.);}`;
  const hero=prog(HVS,HFS);
  // Texture array shared by the whole world.
- const TS=small?512:1024,LAYERS=26,tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,Math.log2(TS)+1,gl.SRGB8_ALPHA8,TS,TS,LAYERS);
+ const TS=small?512:1024,LAYERS=33,tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,Math.log2(TS)+1,gl.SRGB8_ALPHA8,TS,TS,LAYERS);
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(aniso)gl.texParameterf(gl.TEXTURE_2D_ARRAY,aniso.TEXTURE_MAX_ANISOTROPY_EXT,small?4:12);
  let mipDirty=false;
  function layer(i,src){const c=surface(TS),q=c.getContext('2d');q.imageSmoothingQuality='high';if(Array.isArray(src))q.drawImage(src[0],...src.slice(1),0,0,TS,TS);else q.drawImage(src,0,0,TS,TS);
@@ -238,11 +240,16 @@ void main(){if(uGhost>.01){if(fract(dot(floor(gl_FragCoord.xy),vec2(.5,.25)))<uG
  // Athlete buffers, one per visible actor.
  const actors=[];let actorCount=0;
  const suitTex=new Map();
- function actor(data,n,m,suit,glow=[0,0,0],ghost=0){
-  let a=actors[actorCount];if(!a){a=actors[actorCount]={vb:gl.createBuffer(),va:gl.createVertexArray()};gl.bindVertexArray(a.va);gl.bindBuffer(gl.ARRAY_BUFFER,a.vb);let o=0;for(const [i,k] of [[0,3],[1,3],[2,4],[3,4],[4,3]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,68,o);o+=k*4}}
-  actorCount++;gl.bindBuffer(gl.ARRAY_BUFFER,a.vb);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);Object.assign(a,{n,m,suit,glow,ghost})
+ const slot=()=>{const a={vb:gl.createBuffer(),va:gl.createVertexArray()};gl.bindVertexArray(a.va);gl.bindBuffer(gl.ARRAY_BUFFER,a.vb);let o=0;for(const [i,k] of [[0,3],[1,3],[2,4],[3,4],[4,3]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,68,o);o+=k*4}return a};
+ // Shared triangle lists, and bodies that were skinned once and never change.
+ function indices(list){const ib=gl.createBuffer();gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,list,gl.STATIC_DRAW);return {ib,n:list.length}}
+ function bake(data){const a=slot();gl.bindBuffer(gl.ARRAY_BUFFER,a.vb);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {baked:a.va}}
+ const live=[];let liveCount=0;
+ function actor(data,idx,m,suit,glow=[0,0,0],ghost=0){
+  let va=data.baked;if(!va){const a=live[liveCount]||(live[liveCount]=slot());liveCount++;gl.bindBuffer(gl.ARRAY_BUFFER,a.vb);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);va=a.va}
+  actors[actorCount++]={va,idx,m,suit,glow,ghost}
  }
- function heroes(depth,o){if(!actorCount)return;gl.useProgram(hero.p);set(hero,o);for(let i=0;i<actorCount;i++){const a=actors[i];set(hero,{r0:a.m.slice(0,4),r1:a.m.slice(4,8),r2:a.m.slice(8,12),uGlow:a.glow,uGhost:a.ghost,uDepth:depth?1:0});gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,a.suit);gl.uniform1i(hero.u.uSuit[0],2);gl.bindVertexArray(a.va);gl.drawArrays(gl.TRIANGLES,0,a.n)}}
+ function heroes(depth,o){if(!actorCount)return;gl.useProgram(hero.p);set(hero,o);for(let i=0;i<actorCount;i++){const a=actors[i];set(hero,{r0:a.m.slice(0,4),r1:a.m.slice(4,8),r2:a.m.slice(8,12),uGlow:a.glow,uGhost:a.ghost,uDepth:depth?1:0});gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,a.suit);gl.uniform1i(hero.u.uSuit[0],2);gl.bindVertexArray(a.va);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,a.idx.ib);gl.drawElements(gl.TRIANGLES,a.idx.n,gl.UNSIGNED_INT,0)}gl.bindVertexArray(null)}
  // Particles
  const pv=gl.createVertexArray(),pq=gl.createBuffer(),pb=gl.createBuffer();gl.bindVertexArray(pv);gl.bindBuffer(gl.ARRAY_BUFFER,pq);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,pb);for(let i=1;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,48,(i-1)*16);gl.vertexAttribDivisor(i,1)}
  let parts=[];
@@ -285,7 +292,7 @@ void main(){if(uGhost>.01){if(fract(dot(floor(gl_FragCoord.xy),vec2(.5,.25)))<uG
   heroes(false,{...C,uSh:1});
   gl.depthFunc(gl.LEQUAL);gl.useProgram(skyP.p);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t.pan);set(skyP,{...C,uInv:f.inv||inverseVP(P,Vw),uPan:2,uPn:t.pn,uYaw:f.yaw||0});gl.bindVertexArray(fsq);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS);
   if(parts.length){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(partP.p);set(partP,{...C,uR:[Vw[0],Vw[4],Vw[8]],uU:[Vw[1],Vw[5],Vw[9]]});gl.bindVertexArray(pv);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(parts),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,parts.length/12);gl.depthMask(true);gl.disable(gl.BLEND)}
-  parts=[];actorCount=0;
+  parts=[];actorCount=liveCount=0;
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.hdr.f);gl.blitFramebuffer(0,0,RW,RH,0,0,RW,RH,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.disable(gl.DEPTH_TEST);
   let src=T.hdr;if(options.bloom){for(const b of T.b){pass(down,b,{p:[.5/b.w,.5/b.h],th:src===T.hdr?(t.th||1.05):0},['a',src.t]);src=b}
    for(let i=3;i>=0;i--){const u=T.u[i];pass(up,u,{p:[1/src.w,1/src.h]},['a',src.t]);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);pass(up,u,{p:[.5/u.w,.5/u.h]},['a',T.b[i].t]);gl.disable(gl.BLEND);src=u}}
@@ -296,5 +303,5 @@ void main(){if(uGhost>.01){if(fract(dot(floor(gl_FragCoord.xy),vec2(.5,.25)))<uG
  function inverseVP(P,V){const a=1/P[0],b=1/P[5];return new Float32Array([V[0]*a,V[4]*a,V[8]*a,0,V[1]*b,V[5]*b,V[9]*b,0,0,0,0,0,-V[2],-V[6],-V[10],1])}
  const dummy=gl.createTexture();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,dummy);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,1,1);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.activeTexture(gl.TEXTURE0);
  let lost=false;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});cv.addEventListener('webglcontextrestored',()=>location.reload());
- return {ok:true,cv,gl,layer,image,makers,mesh,statics,put,actor,spark,render,suitTex,get scale(){return scale},set scale(v){scale=v},get tris(){return drawn/3},get size(){return [RW,RH]},get lost(){return lost}}
+ return {ok:true,cv,gl,layer,image,makers,mesh,statics,put,actor,bake,indices,spark,render,suitTex,get scale(){return scale},set scale(v){scale=v},get tris(){return drawn/3},get size(){return [RW,RH]},get lost(){return lost}}
 })();

@@ -12,8 +12,8 @@
 })(G3.makers||{});
 const Stage3=(()=>{
  if(!G3.ok)return null;
- const sea=new Set(['bridge','coast','port','sea']),closed=new Set(['tunnel','under','souk','cave']);
- const flagOf={'البحرين':0,'السعودية':1,'الكويت':2,'قطر':3,'عُمان':4,'الإمارات':5};
+ const sea=new Set(['bridge','coast','port','sea']),closed=new Set(['tunnel','under','souk','cave','plant']);
+ const flagOf={'البحرين':0,'السعودية':1,'الكويت':2,'قطر':3,'عُمان':4,'الإمارات':5,'المصنع':1};
  const carPaint=[0xf2f3f4,0xffffff,0x14161a,0x8d959c,0xb3131c,0x12356b,0xd8c9a8,0x2f3a42,0x0f5c49];
  const themes={};
  const base={sat:1.1,con:.24,exp:1,lift:[0,.004,.012],gain:[1.02,1,.985],bloom:.085,fog:.0042,night:0};
@@ -57,6 +57,7 @@ const Stage3=(()=>{
     if(m==='souk'){flat(x,X,z,w,0,0xe9cfa6,1,.3,4);return}
     if(m==='room'){flat(x,X,z,w,0,0xd8a878,13,.55,2.4);return}
     if(m==='cave'){flat(x,X,z,w,0,0xd9b98e,10,.08,4);return}
+    if(m==='plant'){flat(x,X,z,w,0,0x8b96a5,28,.75,7);return}
     if(m==='oasis'||m==='lawn'&&stage.i){flat(x,X,z,w,0,m==='oasis'?0xf0cf9c:0xe2cfae,m==='oasis'?10:1,.1,5);return}
     flat(x,X,z,w,0,m==='sand'||m==='rock'?0xcdbb9f:m==='under'?0x9fb7c9:0xb9bcc4,0,m==='under'||m==='tunnel'?.5:.34,6)
    };
@@ -72,7 +73,7 @@ const Stage3=(()=>{
      b.mat(0xffffff,24,.3,.2).quad([a,.012,q+s*.5],[e,.012,q+s*.5],[e,.012,q],[a,.012,q],[0,.55,(e-a)/2,.75],[0,1,0])}
    }
    // Markings
-   if(!['sea','pitch','souk','room','cave','oasis'].includes(m)&&!(m==='lawn'&&stage.i)){
+   if(!['sea','pitch','souk','room','cave','oasis','plant'].includes(m)&&!(m==='lawn'&&stage.i)){
     const line=(x,t,col)=>{if(pit&&Math.abs(x-pit.x)<pit.w/2+t)return;b.mat(col,-1,.3,.06).quad([x-t,.012,-z],[x+t,.012,-z],[x+t,.012,-w],[x-t,.012,-w],undefined,[0,1,0])};
     if(Math.floor(c/3)%3===0){line(-1.38,.07,0xf6f4ea);line(1.38,.07,0xf6f4ea)}
     line(-4.1,.06,0xf3c23a);line(4.1,.06,0xf3c23a)}
@@ -85,6 +86,7 @@ const Stage3=(()=>{
     else if(m==='bridge'){span(5.4,6.9,.16,0xdcd6ca,1,.2,4);up(X(5.4),z,w,0,.16,0xe8e4da,12,.1,s);up(X(6.9),z,w,-1.4,.16,0xcfc8ba,12,.1,-s)}
     else if(m==='room')up(X(half),z,w,0,.1,0x5b371c,13,.2,s);
     else if(m==='under'||m==='tunnel'){span(6,7.6,.18,0xc9ccd0,12,.2,3);up(X(6),z,w,0,.18,0xffd34d,-1,.3,s)}
+    else if(m==='plant'){span(half,7.4,.02,0x59626f,28,.5,5);up(X(6),z,w,0,.1,0xf2b21c,24,.3,s)}
     else if(m==='cave')span(half,12,-.02,0xc9a274,10,.05,5);
     else if(m==='souk')span(half,9,-.01,0xd9bd92,1,.2,4);
     else if(m==='pitch'){span(half,30,-.01,0x8cc25c,11,.06,5)}
@@ -114,25 +116,27 @@ const Stage3=(()=>{
   {let a=null;for(let z=0;z<=L+1;z++){const on=z<L-26&&closed.has(zone(z));if(on&&a==null)a=z;if(!on&&a!=null){runs.push([a,z]);a=null}}}
   insides=runs;
   for(const [a,e] of runs){
-   const m=place(a+2),key={tunnel:'tunnel',under:'sea_tunnel',cave:'cavering'}[m];
+   const m=place(a+2),key={tunnel:'tunnel',under:'sea_tunnel',cave:'cavering',plant:'plant'}[m];
    for(let z=a+6;z<=e-5.9;z+=12){
     if(key)add(key,0,z);
     if(m==='room')add('room',0,z);
     if(m==='souk'){for(const s of [-1,1])add('soukwall',s*6.6,z,face(s));add('soukroof',0,z);for(const x of [-2.6,2.6])for(const q of [-3,3])add('hang',x,z+q,0,1,0,6.6)}
    }
    if(m==='room'){add('roomdoor',0,a-.4);add('roomdoor',0,e+.4,PI)}
-   if(m==='tunnel'||m==='under'||m==='cave')for(const [z,q] of [[a,0],[e,PI]])for(const s of [-1,1]){add(m==='cave'?'cliff0':'lot',s*13.9,z+(q?.3:-.3),q,1)}
+   if(m==='tunnel'||m==='under'||m==='cave'||m==='plant')for(const [z,q] of [[a,0],[e,PI]])for(const s of [-1,1]){add(m==='cave'?'cliff0':'lot',s*13.9,z+(q?.3:-.3),q,1)}
   }
-  const shut=z=>runs.some(([a,e])=>z>a-5&&z<e+5);
+  // The shop at the end of the road needs its plot clear on both sides.
+  const plot=PLACES[stage.i],front=plot?(plot[4]?L-25:L-14):1e9,shut=z=>runs.some(([a,e])=>z>a-5&&z<e+5)||z>front&&z<L+14;
+  if(plot){add('place'+stage.i,0,L);insides=runs.concat([[L-5.6,L+2.6]])}
   for(const s of [-1,1]){
    let z=-14;
    while(z<L+150){
     const m=zone(clamp(z,0,L-1)),wet=s>0&&sea.has(m);
     if(shut(z)){z+=6;continue}
-    if(['city','home','gate','kuwait','metro','banks'].includes(m)||(m==='coast'||m==='port')&&!wet){
+    if(['city','home','gate','kuwait','metro','banks','plant'].includes(m)||(m==='coast'||m==='port')&&!wet){
      const big=m==='metro'||m==='banks'||m==='coast'&&stage.i>0&&rnd()<.5;
      if(open(z+6.5,11.5)){z+=4;continue}
-     if(m==='port'){add('container',s*12.2,z+4,rnd()*.06,1,tint([0xc43326,0x1f5fa8,0xe0a021,0x2c7a53][Math.floor(rnd()*4)]));if(rnd()<.6)add('container',s*12.2,z+4,0,1,tint([0xc43326,0x1f5fa8,0xe0a021][Math.floor(rnd()*3)]),2.66);if(rnd()<.5)add('container',s*15.4,z+4,0,1,tint(0x9fb0ba));if(rnd()<.14)add('crane',s*22,z+4,s>0?PI:0);z+=7.4;continue}
+     if(m==='port'||m==='plant'){add('container',s*12.2,z+4,rnd()*.06,1,tint([0xc43326,0x1f5fa8,0xe0a021,0x2c7a53][Math.floor(rnd()*4)]));if(rnd()<.6)add('container',s*12.2,z+4,0,1,tint([0xc43326,0x1f5fa8,0xe0a021][Math.floor(rnd()*3)]),2.66);if(rnd()<.5)add('container',s*15.4,z+4,0,1,tint(0x9fb0ba));if(rnd()<.14)add('crane',s*22,z+4,s>0?PI:0);z+=7.4;continue}
      if(big){const k=Math.floor(rnd()*5);add('tower'+k,s*16.5,z+9,face(s),1);if(rnd()<.55){add('house3'+Math.floor(rnd()*2),s*9.6,z+6.3,face(s));add('shop'+Math.floor(rnd()*12),s*9.3,z+6.3,face(s),1,0,7.1)}else{add('hedge',s*8.7,z+5,0);add('hedge',s*8.7,z+13,0);add('palm'+Math.floor(rnd()*3),s*8.8,z+9,rnd()*6)}z+=19.5;continue}
      if(rnd()<(m==='home'?.34:stage.country==='عُمان'?.3:.1)){add('badgir',s*9.7,z+4,face(s));z+=7.8;continue}
      const k=Math.floor(rnd()*4),f=m==='city'||m==='kuwait'?Math.floor(rnd()*3):Math.floor(rnd()*2);add('house'+k+f,s*9.5,z+6.3,face(s));
@@ -175,14 +179,14 @@ const Stage3=(()=>{
   if(C==='قطر'||C==='الإمارات')for(const z of [L*.2,L*.55,L*.9]){far('tower4',-44,z,1.5);far('tower1',-62,z+50,1.5)}
   if(C==='عُمان'&&zone(L*.9)!=='rock')far('mosque',-26,L*.62,1.3);
   if(stage.zones.includes('bridge'))for(let z=70;z<L-20;z+=92)if(zone(z)==='bridge')add('pylon',0,z);
-  if(!stage.boss){add('arch',0,L-7.5);add('arch',0,3)}
+  if(!stage.boss)add('arch',0,3)
   return list
  }
  function build(){
   const key=stage.i+':'+L+':'+course.length+':'+(course[1]?.type||'');if(built===key)return;built=key;
   G3.statics(dress(),ground());
   // Most sections are short, keep at most six for the shader.
-  while(insides.length>6)insides.pop()
+  while(insides.length>6)insides.splice(insides.length-2,1)
  }
  return {build,theme,looks,get lamps(){return lamps},get actors(){return actors},get insides(){return insides},paint:carPaint,flagOf,reset(){built=null}}
 })();

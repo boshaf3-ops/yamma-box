@@ -1,18 +1,4 @@
 'use strict';
-const reports={
- can:'رصدتهم عند البرج. بيمرّون تحت الإعلان!',
- drone:'وصلوا الكورنيش. قاعد أتتبّعهم من فوق.',
- ice:'الإشارة رجعت! طلعوا من سوق مطرح.',
- truck:'شايفهم عند مخرج المباركية. لحّق عليهم!',
- engine:'رجعوا الرياض وكلّهم معاهم… الخطة الأخيرة!'
-};
-const captions={
- can:'بفكّ السلاسل… خلّهم يتفادون هالعلبة!',
- truck:'بسدّ المخرج بالشاحنة. نزّل الحمولة!',
- drone:'بطلّع السرب. وجّه الدرونات عليهم!',
- ice:'بشغّل الماكينة. ما بيطلعون من الوادي!',
- engine:'بشغّل المحرّكين. هالمرّة أنا وياك!'
-};
 function say(str){if(storyPlayer.active())return;show('caption',!!str);if($('caption').textContent!==str)$('caption').textContent=str}
 function machine(c,type,t,k=1){
  c.save();c.scale(k,k);
