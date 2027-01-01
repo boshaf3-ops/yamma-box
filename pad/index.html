@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>يد التحكم · يما بوكس</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14111f">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#2a2442,#14111f 70%);color:#fff;font-family:system-ui,sans-serif;touch-action:none}
+#pad{position:fixed;inset:0;direction:ltr;touch-action:none}
+#top{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);direction:rtl;text-align:center;white-space:nowrap;pointer-events:none}
+#who{display:inline-block;padding:4px 18px;border-radius:99px;background:#3a3553;font-weight:900;font-size:18px}
+#msg{margin-top:6px;font-size:13px;color:#b9b3d6}
+#stk{position:absolute;width:min(40vmin,190px);height:min(40vmin,190px);left:calc(max(24px,env(safe-area-inset-left)) + 2vw);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 4vh);border-radius:50%;background:#221e36;border:3px solid #4a4468;pointer-events:none}
+#stk i{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8f88b8,#4b4570);box-shadow:0 6px 12px #0008}
+#btns{position:absolute;width:min(54vmin,240px);height:min(54vmin,240px);right:calc(max(14px,env(safe-area-inset-right)) + 1vw);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 2vh);pointer-events:none}
+.b{position:absolute;width:36%;height:36%;border-radius:50%;background:#221e36;border:3px solid #4a4468;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 5px 0 #0c0a15}
+.b svg{width:46%;height:46%;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.b em{font-style:normal;font-size:11px;font-weight:700;color:#cfc9ea;direction:rtl;line-height:1.2}
+.b.on{transform:translateY(4px);box-shadow:0 1px 0 #0c0a15;background:#403a62;border-color:#fff}
+[data-b="3"]{left:32%;top:0}[data-b="1"]{right:0;top:32%}[data-b="0"]{left:32%;bottom:0}[data-b="2"]{left:0;top:32%}
+#opt{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 22px;border-radius:99px;background:#221e36;border:3px solid #4a4468;font-weight:700;font-size:14px;direction:rtl;pointer-events:none}
+#opt.on{background:#403a62;border-color:#fff}
+@media (orientation:portrait){#opt{bottom:auto;top:24%}#stk{left:50%;transform:translateX(-50%);bottom:calc(max(24px,env(safe-area-inset-bottom)) + min(70vw,300px));width:min(48vw,200px);height:min(48vw,200px)}#btns{right:50%;transform:translateX(50%);width:min(68vw,270px);height:min(68vw,270px)}}
+#ask{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#14111ff2;text-align:center;padding:20px}
+#ask[hidden]{display:none}
+#ask input{font:900 30px ui-monospace,monospace;letter-spacing:6px;text-transform:uppercase;text-align:center;width:240px;padding:8px;border-radius:12px;border:3px solid #ffc531;background:#221e36;color:#fff;direction:ltr;-webkit-user-select:text;user-select:text}
+#ask button{font:900 18px system-ui;padding:10px 40px;border:0;border-radius:12px;background:#c23c12;color:#fff}
+</style>
+</head>
+<body>
+<div id="pad">
+  <div id="top"><span id="who">يد التحكم</span><div id="msg">نتصل بالشاشة...</div></div>
+  <div id="stk"><i></i></div>
+  <div id="btns">
+    <div class="b" data-b="3"><svg viewBox="0 0 24 24" stroke="#46e0b0"><path d="M12 4 21 19H3Z"/></svg><em data-l="tri">السلاح</em></div>
+    <div class="b" data-b="1"><svg viewBox="0 0 24 24" stroke="#ff5d6c"><circle cx="12" cy="12" r="8.5"/></svg><em data-l="o">قنبلة</em></div>
+    <div class="b" data-b="0"><svg viewBox="0 0 24 24" stroke="#6fa8ff"><path d="M5 5 19 19M19 5 5 19"/></svg><em data-l="x">قفز</em></div>
+    <div class="b" data-b="2"><svg viewBox="0 0 24 24" stroke="#ff8fd0"><path d="M5 5H19V19H5Z"/></svg><em data-l="sq">إطلاق</em></div>
+  </div>
+  <div id="opt">وقفة</div>
+</div>
+<div id="ask" hidden><b>اكتب الرمز اللي على الشاشة</b><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="go" type="button">ادخل</button></div>
+<script src="lib/peerjs.min.js"></script>
+<script>
+const $ = q => document.querySelector(q), PRE = 'yammabox-pad-';
+let code = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+let id = ''; try { id = localStorage.getItem('yb.pad.id') || ''; } catch (e) {}
+if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem('yb.pad.id', id); } catch (e) {} }
+let peer = null, conn = null, on = false, full = false, timer = 0, heard = 0;
+const S = { b: 0, x: 0, y: 0 };
+const say = (m, who, col) => { $('#msg').textContent = m; if (who != null) $('#who').textContent = who; if (col != null) $('#who').style.background = col; };
+const send = () => { if (on && conn && conn.open) conn.send({ t: 's', b: S.b, x: S.x, y: S.y }); };
+function later(ms) { clearTimeout(timer); timer = setTimeout(connect, ms || 1500); }
+function lost(m) { if (on) say(m || 'انقطع الاتصال، نرجع نحاول...', 'يد التحكم', '#3a3553'); on = false; }
+function connect() {
+  if (!code || full || document.hidden) return;
+  if (!window.Peer) return say('ما تحمّلت الصفحة. حدّثها.');
+  if (!peer || peer.destroyed) {
+    peer = new Peer();
+    peer.on('open', () => dial());
+    peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1200); });
+    peer.on('error', e => { if (e.type === 'peer-unavailable') { lost(); say('الشاشة مو جاهزة. افتح «ربط الجوال» فيها، ونحاول من نفسنا.'); later(2000); } else { lost(); peer.destroy(); later(2500); } });
+    return;
+  }
+  if (peer.open) dial(); else later();
+}
+function dial() {
+  if (conn) { try { conn.close(); } catch (e) {} }
+  const c = conn = peer.connect(PRE + code, { reliable: true, serialization: 'json' }); heard = Date.now();
+  c.on('open', () => { if (c === conn) c.send({ t: 'hi', id }); });
+  c.on('data', m => {
+    if (c !== conn || !m) return; heard = Date.now();
+    if (m.t === 'welcome') { on = true; say('متصل. لف الجوال بالعرض أريح', 'لاعب ' + '١٢٣٤'[m.n - 1], m.color); for (const k in m.labels) { const e = document.querySelector('[data-l="' + k + '"]'); if (e) e.textContent = m.labels[k]; } send(); }
+    else if (m.t === 'full') { full = true; on = false; say('اللاعبين الأربعة مكتملين'); }
+    else if (m.t === 'wait') { lost('الشاشة تتحدّث، لحظة...'); later(2500); }
+  });
+  c.on('close', () => { if (c === conn) { lost(); later(); } });
+  c.on('error', () => { if (c === conn) { lost(); later(); } });
+  clearTimeout(timer); timer = setTimeout(() => { if (!on && c === conn) { say('ما وصلنا للشاشة. تأكد إنكم على نفس الواي فاي.'); connect(); } }, 8000);
+}
+setInterval(send, 400);
+addEventListener('pagehide', () => { if (on && conn && conn.open) conn.send({ t: 'bye' }); });
+/* ——— اللمس ——— */
+const stk = $('#stk'), knob = stk.querySelector('i'), P = new Map();
+const els = [...document.querySelectorAll('.b')], opt = $('#opt');
+function near(x, y) {
+  const o = opt.getBoundingClientRect(); if (x > o.left - 14 && x < o.right + 14 && y > o.top - 14 && y < o.bottom + 14) return 9;
+  let best = -1, bd = 1.7; for (const e of els) { const r = e.getBoundingClientRect(), d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = +e.dataset.b; } } return best;
+}
+function update() {
+  let b = 0; for (const p of P.values()) if (!p.s && p.k >= 0) b |= 1 << p.k;
+  const fresh = b & ~S.b; if (fresh && navigator.vibrate) navigator.vibrate(12);
+  const ch = b !== S.b; S.b = b;
+  for (const e of els) e.classList.toggle('on', !!(b >> +e.dataset.b & 1)); opt.classList.toggle('on', !!(b >> 9 & 1));
+  return ch;
+}
+function stick(p) {
+  const r = stk.getBoundingClientRect(), R = r.width / 2, cx = r.left + R, cy = r.top + R, dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1, m = Math.min(d, R);
+  knob.style.transform = `translate(${dx / d * m * .75}px,${dy / d * m * .75}px)`;
+  const nx = d < R * .18 ? 0 : Math.round(dx / d * m / R * 20) / 20, ny = d < R * .18 ? 0 : Math.round(dy / d * m / R * 20) / 20, ch = nx !== S.x || ny !== S.y; S.x = nx; S.y = ny; return ch;
+}
+const isStick = (x, y) => { const r = stk.getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < r.width * .85; };
+const pad = $('#pad');
+pad.addEventListener('pointerdown', e => {
+  e.preventDefault(); const p = { x: e.clientX, y: e.clientY };
+  if (isStick(p.x, p.y)) { p.s = true; for (const [i, q] of P) if (q.s) P.delete(i); } else p.k = near(p.x, p.y);
+  P.set(e.pointerId, p); try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+  if (p.s ? stick(p) : update()) send();
+});
+pad.addEventListener('pointermove', e => {
+  const p = P.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
+  if (p.s) { if (stick(p)) send(); } else { const k = near(p.x, p.y); if (k !== p.k) { p.k = k; if (update()) send(); } }
+});
+function up(e) { const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId); if (p.s) { S.x = S.y = 0; knob.style.transform = ''; } update(); send(); }
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, up);
+function free() { P.clear(); S.x = S.y = 0; knob.style.transform = ''; update(); send(); }
+addEventListener('blur', free);
+for (const t of ['touchstart', 'touchmove']) pad.addEventListener(t, e => e.preventDefault(), { passive: false });
+addEventListener('touchend', e => { if (!e.touches.length && P.size) free(); });
+for (const t of ['gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+/* الشاشة ما تطفي وانت تلعب */
+let lock = null; const awake = async () => { try { if (navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} };
+addEventListener('pointerup', awake);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { free(); return; } awake(); if (!on || Date.now() - heard > 4000) { on = false; say('نرجع نتصل...'); connect(); } else send(); });
+function ask() { $('#ask').hidden = false; }
+$('#go').onclick = () => { const v = $('#code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length === 5) { code = v; history.replaceState(null, '', '?r=' + v); $('#ask').hidden = true; full = false; connect(); } };
+if (code.length === 5) { connect(); awake(); } else { code = ''; ask(); }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});
+</script>
+</body>
+</html>
