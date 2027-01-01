@@ -1,0 +1,95 @@
+<!doctype html>
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#031744"><title>كينزامان | رحلة الإنقاذ</title>
+<link rel="preload" href="tins.webp" as="image"><link rel="preload" href="kinza01.webp" as="image"><link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="story.css?v=18"><link rel="stylesheet" href="front.css?v=18"></head><body>
+<main id="game" data-mode="menu">
+<canvas id="view" aria-label="سباق الخليج ثلاثي الأبعاد"></canvas>
+<section id="menu" data-step="splash">
+<div id="splash"><div class="burst"></div><strong>kinza</strong><span>يقدّم</span></div>
+<div class="front">
+<h1 dir="ltr" aria-label="KINZA MAN"><span data-word="KINZA">KINZA</span><span data-word="MAN">MAN</span></h1>
+<div class="location"><i></i><div class="flag"></div>رحلة الإنقاذ<i></i></div>
+<nav id="mainNav" hidden>
+<button id="start"><span id="startText">ابدأ القصة</span></button>
+<button id="freePlay"><span>لعب حرّ</span></button>
+<button id="customize"><span>الأبطال</span></button>
+<button id="guide"><span>طريقة اللعب</span></button>
+<button id="optionsItem"><span>الإعدادات</span></button>
+</nav>
+<p id="navTip" hidden></p>
+</div>
+<button id="press" hidden>اضغط أي زر</button>
+<div id="record" hidden><b data-icon="cup"></b>أفضل نتيجة <strong dir="ltr" id="best">0</strong></div>
+</section>
+<div class="tools"><button id="pause" hidden aria-label="إيقاف مؤقت" data-icon="pause"></button><button id="sound" aria-label="الصوت" data-icon="sound"></button><button id="settings" aria-label="الإعدادات" data-icon="gear"></button><button id="full" aria-label="ملء الشاشة" data-icon="full"></button></div>
+<section id="garage" hidden>
+<button class="arrow" id="prevHero" aria-label="البطل السابق" data-icon="right"></button><button class="arrow" id="nextHero" aria-label="البطل التالي" data-icon="left"></button>
+<div class="selection"><small>اختر بطلك</small><div id="skinName"></div><div id="skinPower"></div><p id="skinTip"></p>
+<div id="demo"><button aria-pressed="true">وقوف</button><button aria-pressed="false">ركض</button><button aria-pressed="false">شقلبة</button><button aria-pressed="false">زحلقة</button></div>
+<div id="swatches" dir="ltr"></div><button class="primary" id="choose">اختيار</button></div>
+</section>
+<section id="hud" hidden>
+<div class="stats"><div class="can"></div><strong id="count">0</strong><div class="hearts" id="lives"></div></div>
+<div class="progress"><div class="roadLabel"><span id="meters"></span><strong id="timeLeft" dir="ltr">1:30</strong><span id="place">خليج البحرين</span></div><div class="rail"><div id="distance"></div></div></div>
+<div id="shout" hidden></div><div id="prompt" hidden></div>
+<div id="touch" dir="ltr">
+<button data-key="triangle" id="boostBtn" aria-label="سرعة"><b data-icon="boost"></b><small>سرعة</small><kbd>Shift</kbd></button>
+<button data-key="box" id="powerBtn" aria-label="ميزة البطل"><b data-icon="star"></b><small id="guard"></small><kbd>F</kbd></button></div>
+<div id="stageCard" hidden><small></small><strong></strong><span></span></div></section>
+<section id="map" hidden>
+<header><button id="back">الرئيسية</button><div><button id="campaign">القصة</button><button id="free">لعب حر</button></div><span id="mapTotal"></span></header>
+<div id="atlasLayout">
+<div id="route"></div>
+<article><div id="landscape"><canvas id="routeView" width="1216" height="700" aria-label="خريطة رحلة الخليج"></canvas></div><div id="mapText"><div id="where"></div><h2 id="chapter"></h2><div id="distanceInfo"></div><p id="brief"></p>
+<div id="who"></div><div id="abilityInfo"></div><div id="launch"><button id="travel" class="primary">ابدأ المحطة</button><button id="screening">شاهد المشهد</button></div></div></article>
+</div></section>
+<div id="cinema" hidden>
+ <video id="reel" preload="metadata" poster="preface.webp?v=16" muted playsinline disablepictureinpicture aria-hidden="true" src="opening.mp4?v=18" hidden></video>
+ <div class="cineControls"><button id="skip">تخطّي المشهد</button><button id="autoplay" aria-pressed="false"><i></i>تلقائي</button></div>
+ <div id="speech" hidden>
+  <div class="spoken"><div id="speaker"></div><div id="caption" aria-live="polite" aria-atomic="true" hidden></div></div>
+  <button id="sayNext">التالي <b data-icon="left"></b></button>
+ </div>
+</div>
+<div id="flash"></div>
+<div id="curtain" hidden>
+<div id="dialog" role="dialog" aria-modal="true">
+<button class="exit" id="close" aria-label="إغلاق" data-icon="x"></button>
+<section id="how" hidden><h2>طريقة اللعب</h2><p>الركض تلقائي. اقفز فوق الحواجز والحفر، انزلق تحت الأنابيب والشاحنات، ولفّ عن السيارات والعمّال. كل ضربة أو طيحة تخصم قلب.</p>
+<div class="row"><span>التوجيه الحرّ</span><kbd>←　→</kbd></div>
+<div class="row"><span>قفز</span><kbd>↑　/　Space</kbd></div>
+<div class="row"><span>زحلقة</span><kbd>↓</kbd></div>
+<div class="row"><span>سرعة</span><kbd>Shift</kbd></div>
+<div class="row"><span>ميزة البطل</span><kbd>F</kbd></div>
+<p>على الجوال: اسحب يمين ويسار للتوجيه، فوق للقفز، تحت للزحلقة. الميزة تتجدد كل ٢٠ علبة. تقدر تلعب بيد تحكم بعد.</p>
+<button id="go" class="primary">يلا نلعب</button></section>
+<section id="options" hidden><h2>الإعدادات</h2>
+<label class="row">السطوع <output id="lightVal">100%</output></label><input type="range" id="light" min="70" max="135" value="100" dir="ltr" aria-label="السطوع">
+<label class="row" for="musicVolume">موسيقى جميع الأدوار <output id="musicValue">100%</output></label><input type="range" id="musicVolume" min="0" max="100" step="10" value="100" dir="ltr" aria-label="صوت موسيقى جميع الأدوار">
+<label class="row">جودة الجرافيك<select id="quality"><option value="0">تلقائية</option><option value="1">عالية</option><option value="2">أداء أسرع</option></select></label>
+<label class="row">الكاميرا<select id="camera"><option value="0">متوازنة</option><option value="1">قريبة</option><option value="2">مرتفعة</option></select></label>
+<label class="row">توهّج الإضاءة<input type="checkbox" id="bloom" checked></label>
+<label class="row">اهتزاز الكاميرا<input type="checkbox" id="shake" checked></label>
+<label class="row">تمويه الحركة<input type="checkbox" id="blur" checked></label>
+<label class="row">ضباب وغبار<input type="checkbox" id="atmosphere" checked></label>
+<button class="primary" id="apply">تم</button>
+</section>
+<section id="paused" hidden><h2>توقّف مؤقت</h2><button id="resume" class="primary">كمّل السباق</button><button class="sub" id="toMap">الخريطة</button><button class="sub restart">إعادة الجولة</button><button class="sub home">القائمة الرئيسية</button></section>
+<section id="result" hidden>
+<div id="ribbon" class="ribbon">رحلة الإنقاذ　 /　 01</div>
+<h2 id="resultTitle"></h2>
+<div class="medal" id="rank" dir="ltr"></div>
+<p id="resultSub"></p>
+<div class="scoregrid">
+<div>العلب<strong id="collected" dir="ltr"></strong></div>
+<div>الوقت<strong id="elapsed" dir="ltr"></strong></div>
+<div>المسافة<strong id="covered" dir="ltr"></strong></div>
+</div>
+<div class="pointline">مجموع النقاط<strong id="total" dir="ltr"></strong></div>
+<button class="primary" id="next">الخريطة</button><div class="again"><button class="restart">إعادة</button><button class="home">الرئيسية</button></div></section>
+</div></div>
+</main>
+<script src="athlete.js?v=18"></script><script src="hero.js?v=18"></script><script src="light.js?v=18"></script><script src="world.js?v=18"></script><script src="manama.js?v=18"></script><script src="journey.js?v=18"></script><script src="foley.js?v=18"></script><script src="street.js?v=18"></script><script src="story.js?v=18"></script><script src="gulf.js?v=18"></script><script src="chase.js?v=18"></script><script src="obstacles.js?v=18"></script><script src="engine.js?v=18"></script><script src="models3.js?v=18"></script><script src="stage3.js?v=18"></script><script src="rig3.js?v=18"></script><script src="scene3.js?v=18"></script><script src="cinema.js?v=18"></script><script src="score.js?v=18"></script><script src="dialogue.js?v=18"></script><script src="game.js?v=18"></script><script src="front.js?v=18"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});</script>
+</body></html>
