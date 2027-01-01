@@ -20,6 +20,7 @@ let roomClear = false, score = 0, coins = 0, bestCombo = 0, boss = null, shieldQ
 let noticeUntil = 0, sceneShift = 0, shake = 0, sim = 0, freeze = 0, robotRide = false, muted = false;
 let held = new Set(), pressed = new Set();
 const touchData = [{ x: 0, y: 0, pressed: new Set() }, { x: 0, y: 0, pressed: new Set() }];
+const padData = [{ x: 0, y: 0, pressed: new Set() }, { x: 0, y: 0, pressed: new Set() }]; // يد التحكم والجوال (pad.js)
 
 /* ---------- الصوت (مؤثرات مولّدة بالكود) ---------- */
 let audioCtx = null;
@@ -56,12 +57,12 @@ const sfx = {
 /* ---------- الإدخال ---------- */
 function movement(p) {
   const k = KEYS[p.slot], t = touchData[p.slot];
-  const x = (held.has(k.right) ? 1 : 0) - (held.has(k.left) ? 1 : 0) + t.x;
-  const y = (held.has(k.down) ? 1 : 0) - (held.has(k.up) ? 1 : 0) + t.y;
+  const x = (held.has(k.right) ? 1 : 0) - (held.has(k.left) ? 1 : 0) + t.x + padData[p.slot].x;
+  const y = (held.has(k.down) ? 1 : 0) - (held.has(k.up) ? 1 : 0) + t.y + padData[p.slot].y;
   const l = Math.max(1, Math.hypot(x, y));
   return { x: x / l, y: y / l };
 }
-function action(p, type) { return pressed.has(KEYS[p.slot][type]) || touchData[p.slot].pressed.has(type); }
+function action(p, type) { return pressed.has(KEYS[p.slot][type]) || touchData[p.slot].pressed.has(type) || padData[p.slot].pressed.has(type); }
 
 /* ---------- مؤثرات ---------- */
 function burst(x, y, color, n = 12) {

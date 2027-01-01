@@ -2,6 +2,7 @@
    الجوال يمسح رمز QR، ويرتبط مباشرة (WebRTC)، واللعبة تشوفه يد تحكم عادية من navigator.getGamepads */
 (() => {
   const BASE = new URL('.', document.currentScript.src), PRE = 'yammabox-pad-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let max = 4;
   const slots = [null, null, null, null], keep = new Map(), joinF = [], COL = ['#3d8bff', '#ff4d5e', '#39d98a', '#ffc531'];
   let peer = null, ready = false, err = '', box = null, loading = null, labels = { sq: 'إطلاق', x: 'قفز', o: 'قنبلة', tri: 'السلاح' };
   const newCode = () => Array.from({ length: 5 }, () => ABC[Math.random() * ABC.length | 0]).join('');
@@ -13,6 +14,8 @@
   const real = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
   function snap(s, i) {
     const now = performance.now(), quiet = !!box || s.mute;
+    /* ضغطة ما انقرت بعد (اللعبة كانت مشغولة بلقطة طويلة) تبقى لين تنقرا */
+    s.hold.forEach((t, n) => { if (now - t < 600) s.until[n] = Math.max(s.until[n] || 0, now + 25); }); s.hold.length = 0;
     const buttons = Array.from({ length: 17 }, (_, n) => { const on = !quiet && (!!(s.b >> n & 1) || now < (s.until[n] || 0)); return { pressed: on, touched: on, value: on ? 1 : 0 }; });
     return { index: 10 + i, id: 'YammaBox phone ' + (i + 1), connected: true, mapping: 'standard', timestamp: now, axes: quiet ? [0, 0, 0, 0] : [s.x, s.y, 0, 0], buttons };
   }
@@ -30,10 +33,10 @@
     let i = slots.findIndex(s => s && s.id === id);
     if (i >= 0) { const old = slots[i]; old.conn = conn; old.seen = performance.now(); return i; }
     i = keep.has(id) && !slots[keep.get(id)] ? keep.get(id) : slots.findIndex((s, k) => !s && ![...keep.values()].includes(k));
-    if (i < 0) i = slots.findIndex(s => !s);
-    if (i < 0) return -1;
+    if (i < 0 || i >= max) i = slots.findIndex(s => !s);
+    if (i < 0 || i >= max) return -1;
     for (const [k, v] of keep) if (v === i) keep.delete(k);
-    keep.set(id, i); slots[i] = { id, conn, b: 0, x: 0, y: 0, until: [], mute: false, seen: performance.now() };
+    keep.set(id, i); slots[i] = { id, conn, b: 0, x: 0, y: 0, until: [], hold: [], mute: false, seen: performance.now() };
     return i;
   }
   function accept(conn) {
@@ -51,7 +54,7 @@
       if (m.t === 'bye') { drop(me); return; }
       if (m.t !== 's') return;
       const b = m.b | 0, now = performance.now(), pressed = b & ~s.b;
-      for (let n = 0; n < 17; n++) if (pressed >> n & 1) s.until[n] = now + 90; /* الضغطة السريعة ما تضيع */
+      for (let n = 0; n < 17; n++) if (pressed >> n & 1) { s.until[n] = now + 90; s.hold[n] = now; } /* الضغطة السريعة ما تضيع */
       s.b = b; s.x = Math.max(-1, Math.min(1, +m.x || 0)); s.y = Math.max(-1, Math.min(1, +m.y || 0)); s.seen = now;
       if (box && pressed & (1 | 2 | 1 << 9)) { s.mute = true; close(); }
       else if (s.mute && !b) s.mute = false;
@@ -60,7 +63,7 @@
     conn.on('error', () => { if (mine()) drop(me); });
   }
   /* جوال انقفل أو طلع من الصفحة */
-  setInterval(() => { const now = performance.now(); if (!document.hidden) slots.forEach((s, i) => { if (s && now - s.seen > 5000) drop(i); }); }, 1000);
+  setInterval(() => { const now = performance.now(); slots.forEach((s, i) => { if (!s) return; try { s.conn.send({ t: 'k' }); } catch (e) { /* انقطع */ } if (!document.hidden && now - s.seen > 5000) drop(i); }); }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const s of slots) if (s) s.seen = performance.now(); });
 
   function start() {
@@ -99,7 +102,7 @@
       else q.textContent = err || 'لحظة نجهّز الرمز...';
     }
     box.querySelector('.code').textContent = ready ? code : '.....';
-    box.querySelector('.s').innerHTML = slots.map((s, i) => `<i class="${s ? 'on' : ''}" style="${s ? `background:${COL[i]};border-color:${COL[i]}` : ''}">${s ? '📱' : ''} ${'١٢٣٤'[i]}</i>`).join('');
+    box.querySelector('.s').innerHTML = slots.slice(0, max).map((s, i) => `<i class="${s ? 'on' : ''}" style="${s ? `background:${COL[i]};border-color:${COL[i]}` : ''}">${s ? '📱' : ''} ${'١٢٣٤'[i]}</i>`).join('');
   }
   function open() {
     if (box) return;
@@ -116,6 +119,6 @@
   /* والرمز طالع: الكيبورد ما يحرّك اللعبة اللي وراه */
   addEventListener('keydown', e => { if (!box) return; e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); close(); } }, true);
 
-  window.YBPad = { open, close, isOpen: () => !!box, count: () => slots.filter(Boolean).length, indices: () => slots.map((s, i) => s ? 10 + i : -1).filter(i => i >= 0), onJoin: f => joinF.push(f), config: o => { if (o.labels) labels = o.labels; }, code: () => code };
+  window.YBPad = { open, close, isOpen: () => !!box, count: () => slots.filter(Boolean).length, indices: () => slots.map((s, i) => s ? 10 + i : -1).filter(i => i >= 0), onJoin: f => joinF.push(f), config: o => { if (o.labels) labels = o.labels; if (o.max) max = o.max; }, code: () => code };
   if (saved) start(); /* بعد تحديث الصفحة أو تغيير اللعبة: الجوالات ترجع من نفسها */
 })();

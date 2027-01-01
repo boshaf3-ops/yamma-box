@@ -154,6 +154,7 @@
     else if (a === 'smash2') openSelect('smash2');
     else if (a === 'help') { S.helpFrom = 'menu'; buildHelp(); show('s-help'); }
     else if (a === 'settings') openSettings('menu');
+    else if (a === 'phone') window.YBPad?.open();
     else if (a === 'full') { toggleFull(); }
     else if (a === 'site') { location.href = location.protocol === 'https:' ? '../' : 'https://boshaf3-ops.github.io/yamma-box/'; }
   });
@@ -557,6 +558,7 @@
     if (a === 'resume') resume(); else if (a === 'restart') { S.paused = false; if (S.mode === 'arcade') S.arcade.idx = Math.min(S.arcade.idx, S.arcade.opp.length - 1); startMatch(); }
     else if (a === 'moves') { S.helpFrom = 'pause'; buildHelp(); show('s-help'); }
     else if (a === 'settings') openSettings('pause');
+    else if (a === 'phone') window.YBPad?.open();
     else if (a === 'quit') toMenu();
   });
 
@@ -727,7 +729,8 @@
   $('#rotateX').addEventListener('click', () => { S.rotDismiss = true; updateTouch(); });
   addEventListener('resize', updateTouch);
   addEventListener('gamepadconnected', () => { const n = I.connectedPads().length; toast(n >= 2 && S.screen === 'title' ? '🎮 يدين تحكم متصلة — من «لعبة جديدة» اختاروا «لعب ثنائي»' : `🎮 تم توصيل يد التحكم ${n}`, n >= 2 ? 3600 : undefined); updateTouch(); updateDuo(); });
-  addEventListener('gamepaddisconnected', () => { toast('🎮 انفصلت يد التحكم'); updateTouch(); updateDuo(); });
+  addEventListener('gamepaddisconnected', () => { toast('🎮 انفصلت يد التحكم'); pause(); updateTouch(); updateDuo(); });
+  window.YBPad?.config({ max: 2, labels: { sq: 'بوكس', x: 'رفسة', o: 'رفسة', tri: 'سوبر' } });
   $('#touch').addEventListener('contextmenu', e => e.preventDefault());
 
   /* ---------- لوحة المفاتيح للقوائم ---------- */

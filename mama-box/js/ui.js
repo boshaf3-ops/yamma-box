@@ -12,6 +12,7 @@ function modalOpen(id) {
   $(id).classList.remove('hidden'); $('touch').classList.add('hidden');
   held.clear(); pressed.clear();
   for (const t of touchData) { t.x = t.y = 0; t.pressed.clear(); }
+  for (const t of padData) { t.x = t.y = 0; t.pressed.clear(); }
 }
 function unmodal(id) { $(id).classList.add('hidden'); $('touch').classList.remove('hidden'); }
 function toTitle() { phase = 'menu'; showScreen('title'); $('notice').classList.add('hidden'); }
@@ -132,11 +133,12 @@ const prepProgress = (u) => { if (prepEl) prepEl.querySelector('i').style.width 
 /* ---------- الحلقة ---------- */
 function tick(t) {
   const raw = Math.min(0.1, Math.max(0, (t - lastTime) / 1000 || 0)); lastTime = t; // سرعة اللعب تبقى حقيقية حتى لو نزلت الإطارات
+  window.padPoll?.();
   if (phase === 'play') {
     const n = Math.max(1, Math.ceil(raw / 0.0175)), dt = raw / n;
-    for (let i = 0; i < n; i++) { if (freeze > 0) freeze -= dt; else update(dt); if (i === 0) { pressed.clear(); for (const q of touchData) q.pressed.clear(); } if (phase !== 'play') break; }
+    for (let i = 0; i < n; i++) { if (freeze > 0) freeze -= dt; else update(dt); if (i === 0) { pressed.clear(); for (const q of [...touchData, ...padData]) q.pressed.clear(); } if (phase !== 'play') break; }
   }
-  render(); pressed.clear(); for (const q of touchData) q.pressed.clear();
+  render(); pressed.clear(); for (const q of [...touchData, ...padData]) q.pressed.clear();
   requestAnimationFrame(tick);
 }
 

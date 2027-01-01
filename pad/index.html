@@ -50,14 +50,14 @@ const $ = q => document.querySelector(q), PRE = 'yammabox-pad-';
 let code = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 let id = ''; try { id = localStorage.getItem('yb.pad.id') || ''; } catch (e) {}
 if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem('yb.pad.id', id); } catch (e) {} }
-let peer = null, conn = null, on = false, full = false, timer = 0, heard = 0;
+let peer = null, conn = null, on = false, timer = 0, heard = 0, beat = false;
 const S = { b: 0, x: 0, y: 0 };
 const say = (m, who, col) => { $('#msg').textContent = m; if (who != null) $('#who').textContent = who; if (col != null) $('#who').style.background = col; };
 const send = () => { if (on && conn && conn.open) conn.send({ t: 's', b: S.b, x: S.x, y: S.y }); };
 function later(ms) { clearTimeout(timer); timer = setTimeout(connect, ms || 1500); }
 function lost(m) { if (on) say(m || 'انقطع الاتصال، نرجع نحاول...', 'يد التحكم', '#3a3553'); on = false; }
 function connect() {
-  if (!code || full || document.hidden) return;
+  if (!code || document.hidden) return;
   if (!window.Peer) return say('ما تحمّلت الصفحة. حدّثها.');
   if (!peer || peer.destroyed) {
     peer = new Peer();
@@ -75,14 +75,15 @@ function dial() {
   c.on('data', m => {
     if (c !== conn || !m) return; heard = Date.now();
     if (m.t === 'welcome') { on = true; say('متصل. لف الجوال بالعرض أريح', 'لاعب ' + '١٢٣٤'[m.n - 1], m.color); for (const k in m.labels) { const e = document.querySelector('[data-l="' + k + '"]'); if (e) e.textContent = m.labels[k]; } send(); }
-    else if (m.t === 'full') { full = true; on = false; say('اللاعبين الأربعة مكتملين'); }
+    else if (m.t === 'full') { on = false; say('الأماكن مكتملة بهاللعبة، ننتظر مكان...', 'يد التحكم', '#3a3553'); later(5000); }
+    else if (m.t === 'k') beat = true;
     else if (m.t === 'wait') { lost('الشاشة تتحدّث، لحظة...'); later(2500); }
   });
   c.on('close', () => { if (c === conn) { lost(); later(); } });
   c.on('error', () => { if (c === conn) { lost(); later(); } });
   clearTimeout(timer); timer = setTimeout(() => { if (!on && c === conn) { say('ما وصلنا للشاشة. تأكد إنكم على نفس الواي فاي.'); connect(); } }, 8000);
 }
-setInterval(send, 400);
+setInterval(() => { send(); if (on && beat && !document.hidden && Date.now() - heard > 7000) { lost(); connect(); } }, 400);
 addEventListener('pagehide', () => { if (on && conn && conn.open) conn.send({ t: 'bye' }); });
 /* ——— اللمس ——— */
 const stk = $('#stk'), knob = stk.querySelector('i'), P = new Map();
@@ -125,9 +126,9 @@ for (const t of ['gesturestart', 'contextmenu', 'dblclick', 'selectstart']) docu
 /* الشاشة ما تطفي وانت تلعب */
 let lock = null; const awake = async () => { try { if (navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} };
 addEventListener('pointerup', awake);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { free(); return; } awake(); if (!on || Date.now() - heard > 4000) { on = false; say('نرجع نتصل...'); connect(); } else send(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { free(); return; } awake(); if (!on || !conn || !conn.open || beat && Date.now() - heard > 4000) { on = false; say('نرجع نتصل...'); connect(); } else send(); });
 function ask() { $('#ask').hidden = false; }
-$('#go').onclick = () => { const v = $('#code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length === 5) { code = v; history.replaceState(null, '', '?r=' + v); $('#ask').hidden = true; full = false; connect(); } };
+$('#go').onclick = () => { const v = $('#code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length === 5) { code = v; history.replaceState(null, '', '?r=' + v); $('#ask').hidden = true; connect(); } };
 if (code.length === 5) { connect(); awake(); } else { code = ''; ask(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
