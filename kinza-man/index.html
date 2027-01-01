@@ -1,8 +1,8 @@
 <!doctype html>
 <html dir="rtl" lang="ar"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#031744"><title>كينزامان | رحلة الإنقاذ</title>
-<link rel="preload" href="tins.webp" as="image"><link rel="preload" href="kinza01.webp" as="image"><link rel="stylesheet" href="style.css?v=21">
-<link rel="stylesheet" href="story.css?v=21"><link rel="stylesheet" href="front.css?v=21"><link rel="stylesheet" href="hud.css?v=21"></head><body>
+<link rel="preload" href="tins.webp" as="image"><link rel="preload" href="kinza01.webp" as="image"><link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="story.css?v=22"><link rel="stylesheet" href="front.css?v=22"><link rel="stylesheet" href="hud.css?v=22"></head><body>
 <main id="game" data-mode="menu">
 <canvas id="view" aria-label="سباق الخليج ثلاثي الأبعاد"></canvas>
 <section id="menu" data-step="splash">
@@ -16,6 +16,7 @@
 <button id="customize"><span>الأبطال</span></button>
 <button id="guide"><span>طريقة اللعب</span></button>
 <button id="optionsItem"><span>الإعدادات</span></button>
+<button id="phone"><span>ربط الجوال</span></button>
 </nav>
 <p id="navTip" hidden></p>
 </div>
@@ -63,7 +64,7 @@
 <div class="row"><span>زحلقة</span><kbd>↓</kbd></div>
 <div class="row"><span>سرعة</span><kbd>Shift</kbd></div>
 <div class="row"><span>ميزة البطل</span><kbd>F</kbd></div>
-<p>على الجوال: اسحب يمين ويسار للتوجيه، فوق للقفز، تحت للزحلقة. الميزة تتجدد كل ٢٠ علبة. تقدر تلعب بيد تحكم بعد.</p>
+<p>على الجوال: اسحب يمين ويسار للتوجيه، فوق للقفز، تحت للزحلقة. الميزة تتجدد كل ٢٠ علبة. تقدر تلعب بيد تحكم بعد، أو بجوال ثاني من «ربط الجوال».</p>
 <button id="go" class="primary">يلا نلعب</button></section>
 <section id="options" hidden><h2>الإعدادات</h2>
 <label class="row">السطوع <output id="lightVal">100%</output></label><input type="range" id="light" min="70" max="135" value="100" dir="ltr" aria-label="السطوع">
@@ -76,7 +77,7 @@
 <label class="row">ضباب وغبار<input type="checkbox" id="atmosphere" checked></label>
 <button class="primary" id="apply">تم</button>
 </section>
-<section id="paused" hidden><h2>توقّف مؤقت</h2><button id="resume" class="primary">كمّل السباق</button><button class="sub" id="toMap">الخريطة</button><button class="sub restart">إعادة الجولة</button><button class="sub home">القائمة الرئيسية</button></section>
+<section id="paused" hidden><h2>توقّف مؤقت</h2><button id="resume" class="primary">كمّل السباق</button><button class="sub" id="phonePause">ربط الجوال</button><button class="sub" id="toMap">الخريطة</button><button class="sub restart">إعادة الجولة</button><button class="sub home">القائمة الرئيسية</button></section>
 <section id="result" hidden>
 <div id="ribbon" class="ribbon">رحلة الإنقاذ　 /　 01</div>
 <h2 id="resultTitle"></h2>
@@ -91,6 +92,6 @@
 <button class="primary" id="next">الخريطة</button><div class="again"><button class="restart">إعادة</button><button class="home">الرئيسية</button></div></section>
 </div></div>
 </main>
-<script src="athlete.js?v=21"></script><script src="hero.js?v=21"></script><script src="light.js?v=21"></script><script src="world.js?v=21"></script><script src="manama.js?v=21"></script><script src="journey.js?v=21"></script><script src="foley.js?v=21"></script><script src="street.js?v=21"></script><script src="story.js?v=21"></script><script src="gulf.js?v=21"></script><script src="chase.js?v=21"></script><script src="obstacles.js?v=21"></script><script src="engine.js?v=21"></script><script src="models3.js?v=21"></script><script src="models4.js?v=21"></script><script src="stage3.js?v=21"></script><script src="rig3.js?v=21"></script><script src="people.js?v=21"></script><script src="scene3.js?v=21"></script><script src="score.js?v=21"></script><script src="film.js?v=21"></script><script src="dialogue.js?v=21"></script><script src="game.js?v=21"></script><script src="front.js?v=21"></script>
+<script src="../pad/host.js"></script><script src="athlete.js?v=22"></script><script src="hero.js?v=22"></script><script src="light.js?v=22"></script><script src="world.js?v=22"></script><script src="manama.js?v=22"></script><script src="journey.js?v=22"></script><script src="foley.js?v=22"></script><script src="street.js?v=22"></script><script src="story.js?v=22"></script><script src="gulf.js?v=22"></script><script src="chase.js?v=22"></script><script src="obstacles.js?v=22"></script><script src="engine.js?v=22"></script><script src="models3.js?v=22"></script><script src="models4.js?v=22"></script><script src="stage3.js?v=22"></script><script src="rig3.js?v=22"></script><script src="people.js?v=22"></script><script src="scene3.js?v=22"></script><script src="score.js?v=22"></script><script src="film.js?v=22"></script><script src="dialogue.js?v=22"></script><script src="game.js?v=22"></script><script src="front.js?v=22"></script><script src="phone.js?v=22"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});</script>
 </body></html>

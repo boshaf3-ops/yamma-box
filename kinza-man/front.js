@@ -1,8 +1,8 @@
 'use strict';
 // Title, main menu, hero select and route map. All of them sit on a live 3D street.
 const Front=(()=>{
- const items=['start','freePlay','customize','guide','optionsItem'];
- const tips={start:'٧ أدوار ضد الشركتين. أنقذ ربعك الستّة.',freePlay:'أي مشهد، وبأي بطل تختاره.',customize:'سبعة أبطال، لكل واحد ميزة.',guide:'الحركات والأزرار.',optionsItem:'الجرافيك والصوت والكاميرا.'};
+ const items=['start','freePlay','customize','guide','optionsItem','phone'];
+ const tips={start:'٧ أدوار ضد الشركتين. أنقذ ربعك الستّة.',freePlay:'أي مشهد، وبأي بطل تختاره.',customize:'سبعة أبطال، لكل واحد ميزة.',guide:'الحركات والأزرار.',optionsItem:'الجرافيك والصوت والكاميرا.',phone:'امسح الرمز والعب بجوالك.'};
  if(!Scene3.ok){const d=document.createElement('div');d.id='no3d';d.innerHTML='<strong>المتصفح ما يدعم رسوم اللعبة</strong><span>حدّث المتصفح أو فعّل تسريع الرسوم (WebGL 2) وجرّب مرة ثانية.</span>';document.getElementById('game').append(d)}
  const born=performance.now();let stepNow='splash',at=0,t=0,world='',s=null,fadeIn=0,jumpAt=3,pose=0,poseT=0,swap=0,lastKey='';
  const night=()=>0;

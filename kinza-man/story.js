@@ -195,11 +195,14 @@ function powerStep(s,dt){
 }
 let padLast=[];
 function pollPad(){
- let pad;try{pad=navigator.getGamepads?.()?.find(p=>p?.connected)}catch{}
+ let list=[];try{list=[...(navigator.getGamepads?.()||[])].filter(p=>p?.connected)}catch{}
+ const pad=list[0];
  if(!pad&&!padLast.length)return;
+ // العصا: لفوق وتحت لازم يكون الميل واضح، عشان ما ينط وانت تلف
+ const stick=i=>list.some(p=>{const x=p.axes[0]||0,y=p.axes[1]||0;return i===14?x<-.4:i===15?x>.4:i===12?y<-.55&&-y>Math.abs(x)*1.1:i===13?y>.55&&y>Math.abs(x)*1.1:false});
  const map={0:'up',1:'down',2:'box',3:'triangle',12:'up',13:'down',14:'left',15:'right'};
  for(let i of [0,1,2,3,9,12,13,14,15]){
-  let on=!!pad?.buttons[i]?.pressed;if(on===!!padLast[i])continue;
+  let on=list.some(p=>p.buttons[i]?.pressed)||stick(i);if(on===!!padLast[i])continue;
   padLast[i]=on;const id='joy'+i;
   if(!on){turnKey(id,0);continue}
   if(i===9){pause();continue}
